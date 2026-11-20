@@ -199,7 +199,9 @@ def graph_stats(nodes, edges, seed=7):
     import community as louvain
 
     G = nx.Graph()
-    G.add_nodes_from(nodes)
+    # 노드를 넣는 순서를 고정한다. set 을 그대로 넣으면 문자열 해시에 따라 순서가 실행마다 달라지고,
+    # Louvain 과 표본으로 구하는 매개 중심성은 seed 가 같아도 그 순서에 따라 다른 결과를 낸다.
+    G.add_nodes_from(sorted(nodes))
     for a, b, c, s in edges:
         G.add_edge(a, b, weight=s, count=c)
     iso = [n for n in G if G.degree(n) == 0]
@@ -239,7 +241,7 @@ def run_net(root: str, seqs, meta, out: Path):
     slot_ctx, slot_tot = Counter(), Counter()  # 자리별(V 머리 동사, O 목적어·제목 머리 명사) 맥락 분포
     for reg, et, tr, w, us, rid in seqs:
         nrow[reg] += w
-        keys = {u[0] + "|" + u[1] for u in us}
+        keys = sorted({u[0] + "|" + u[1] for u in us})  # 정렬해 두어야 아래 표들의 행 순서가 실행마다 같다
         for k in keys:
             freq[reg][k] += w
         r2 = "off" if reg == "off" else "cap"
@@ -338,7 +340,7 @@ def run_net(root: str, seqs, meta, out: Path):
     for (et, k), c in ctx_unit["off"].items():
         ev_off[k][et] += c
     rows = []
-    for k in allk:
+    for k in sorted(allk):
         u, c = k.rsplit("|", 1)
         rec = {"unit": u, "cls": c, "f_off": freq["off"][k], "f_capt": freq["capt"][k], "f_capd": freq["capd"][k]}
         for nm, ev in (("cap", ev_tot[k]), ("off", ev_off[k])):
@@ -353,7 +355,7 @@ def run_net(root: str, seqs, meta, out: Path):
                 rec.update({f"comm_{nm}": part[k], f"deg_{nm}": deg[k], f"str_{nm}": round(strength[k], 3),
                             f"core_{nm}": core[k], f"btw_{nm}": round(btw[k], 6)})
         rows.append(rec)
-    nodes_df = pd.DataFrame(rows).sort_values("f_capd", ascending=False)
+    nodes_df = pd.DataFrame(rows).sort_values("f_capd", ascending=False, kind="mergesort")  # 빈도가 같으면 글자순
     nodes_df.to_csv(out / "nodes_en.csv", index=False)
 
     # ---- 계열 관계: 같은 자리(머리 동사 / 목적어 명사)에서 같은 사건 맥락(사건×타구 모양)을 가리키는 표현끼리.

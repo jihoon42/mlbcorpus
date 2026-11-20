@@ -125,13 +125,13 @@ def main() -> int:
     # ---- 스페인어 단위 빈도
     fq = Counter()
     for reg, et, tr, w, us, rid in seqs_es:
-        for k in {u[0] + "|" + u[1] for u in us}:
+        for k in sorted({u[0] + "|" + u[1] for u in us}):  # set 을 그대로 돌면 행 순서가 실행마다 달라진다
             fq[(reg, k)] += 1
     rows = defaultdict(dict)
     for (reg, k), c in fq.items():
         rows[k][reg] = c
     pd.DataFrame([{"unit": k.rsplit("|", 1)[0], "cls": k.rsplit("|", 1)[1], "f_capt": v.get("capt", 0), "f_capd": v.get("capd", 0)}
-                  for k, v in rows.items()]).sort_values("f_capd", ascending=False).to_csv(out / "units_freq_es.csv", index=False)
+                  for k, v in rows.items()]).sort_values("f_capd", ascending=False, kind="mergesort").to_csv(out / "units_freq_es.csv", index=False)
     summary["vocab_es"] = {"all": len(rows), "ge30": sum(1 for v in rows.values() if v.get("capt", 0) + v.get("capd", 0) >= 30)}
 
     # ---- 머리 표현 (언어 × 글 종류 × 사건)
@@ -187,7 +187,7 @@ def main() -> int:
         cnt = defaultdict(Counter)
         for rid, (et, us) in d.items():
             if et:
-                for k in {u[0] + "|" + u[1] for u in us if u[1] in "VN"}:
+                for k in sorted({u[0] + "|" + u[1] for u in us if u[1] in "VN"}):
                     cnt[k][et] += 1
         for et in ("home_run", "single", "double", "strikeout"):
             for cls in "VN":
@@ -241,8 +241,8 @@ def main() -> int:
     pair, fa, fb = Counter(), Counter(), Counter()
     for reg in ("capt", "capd"):
         for rid in set(en[reg]) & set(es[reg]):
-            ue = {u[0] + "|" + u[1] for u in en[reg][rid][1]}
-            us_ = {u[0] + "|" + u[1] for u in es[reg][rid][1]}
+            ue = sorted({u[0] + "|" + u[1] for u in en[reg][rid][1]})
+            us_ = sorted({u[0] + "|" + u[1] for u in es[reg][rid][1]})
             for x in ue:
                 fa[x] += 1
             for y in us_:
