@@ -11,13 +11,15 @@
   align_units.csv        표현 단위 대응 (사전의 '다른 언어 대응 표현'에 쓴다)
   units_freq_es.csv      스페인어 표현 단위 빈도
   bilingual.json         요약 수치
+
+여기서 쓰는 스페인어 단위열은 캡션만으로 만든다 (기록 문장을 더하기 전의 계산 그대로다).
+묶음도 캡션 안에서만 찾고, 기본형 보정은 아래 es_fix 만 쓴다. 영어와의 대응 숫자가 흔들리지 않게 하려는 것이다.
 """
 from __future__ import annotations
 
 import json
 import math
 import pickle
-import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -29,42 +31,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lexlib as X  # noqa: E402
 import lex_network as NW  # noqa: E402
 
-ES_FW = set("el la los las de del con para en por un una su al y se que lo le a".split())
-EN_FW = set("the a an to in of and his for with on at by from as is".split())
-WORD = re.compile(r"[a-záéíóúñü']+")
 EVENTS = ["home_run", "single", "double", "triple", "strikeout", "walk", "field_out", "sac_fly",
           "grounded_into_double_play", "force_out", "field_error", "hit_by_pitch"]
-
-
-def is_spanish(s) -> bool:
-    if not isinstance(s, str):
-        return False
-    t = WORD.findall(s.lower())
-    return sum(w in ES_FW for w in t) > sum(w in EN_FW for w in t) or (len(t) <= 6 and not any(w in EN_FW for w in t) and bool(t))
-
-
-def lead_es(us, title=False):
-    first = [u for u in us if u[2] < 1000]
-    for u in first:
-        if u[1] == "V":
-            return u[0] + "|V"
-    if title:
-        ns = [u for u in first if u[1] == "N"]
-        return ns[0][0] + "|N" if ns else None
-    return None
-
-
-def obj_es(us):
-    first = [u for u in us if u[2] < 1000]
-    for i, u in enumerate(first):
-        if u[1] == "V":
-            for x in first[i + 1:]:
-                if x[2] - u[3] > 5:
-                    return None
-                if x[1] == "N":
-                    return x[0] + "|N"
-            return None
-    return None
 
 
 def eff_n(counter) -> float:
@@ -97,9 +65,9 @@ def main() -> int:
     seqs_es = []
     for i, r in enumerate(lk.itertuples(index=False)):
         et = r.event_type if r.linked_is_last == 1 and isinstance(r.event_type, str) else ""
-        if is_spanish(r.title_es_m):
+        if X.is_spanish(r.title_es_m):
             seqs_es.append(["capt", et, "", 1, X.text_units(r.title_es_m, U), i])
-        if is_spanish(r.desc_es_m):
+        if X.is_spanish(r.desc_es_m):
             seqs_es.append(["capd", et, "", 1, X.text_units(r.desc_es_m, U), i])
     es_fix = {"ponchaber": "ponchar", "ponchaberse": "poncharse", "remolcir": "remolcar", "sientar": "sentar", "jonron": "jonrón",
               "impulsir": "impulsar", "empujir": "empujar", "conectir": "conectar"}
@@ -107,8 +75,7 @@ def main() -> int:
         for u in q[4]:
             if u[0] in es_fix:
                 u[0] = es_fix[u[0]]
-    mwe_es = NW.find_mwe(seqs_es)
-    (out / "mwe_es.json").write_text(json.dumps(mwe_es, ensure_ascii=False), encoding="utf-8")
+    mwe_es = NW.find_mwe(seqs_es)  # 캡션에서만 찾은 묶음. 파일로는 쓰지 않는다 (mwe_es.json 은 lex_network.py --lang es 가 쓴다)
     season = lk.season.values
 
     en = {"capt": {}, "capd": {}}
@@ -143,10 +110,10 @@ def main() -> int:
     for rid, (et, us) in en["capt"].items():
         lead[("en", "capt")][rid] = NW.lead_unit("capt", us)
     for rid, (et, us) in es["capd"].items():
-        lead[("es", "capd")][rid] = lead_es(us)
-        obj["es"][rid] = obj_es(us)
+        lead[("es", "capd")][rid] = NW.lead_es(us)
+        obj["es"][rid] = NW.obj_es(us)
     for rid, (et, us) in es["capt"].items():
-        lead[("es", "capt")][rid] = lead_es(us, title=True)
+        lead[("es", "capt")][rid] = NW.lead_es(us, title=True)
     ev = {rid: et for d in (en["capt"], en["capd"], es["capt"], es["capd"]) for rid, (et, us) in d.items()}
 
     rows = []

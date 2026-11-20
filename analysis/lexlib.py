@@ -5,6 +5,7 @@ import glob
 import gzip
 import json
 import math
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -93,3 +94,56 @@ def merge_mwe(seq: list[list], pairs: set) -> list[list]:
             out.append(seq[i])
             i += 1
     return out
+
+
+def load_pbp_es(root=".", cols=None) -> pd.DataFrame:
+    """스페인어 기록 문장 표 (lex_extract.py --step pbp_es). plays 와 (game_pk, at_bat_index) 로 1:1 이다."""
+    fs = sorted(glob.glob(str(lex_dir(root) / "pbp_es.c*.csv.gz")))
+    return pd.concat([pd.read_csv(f, usecols=cols) for f in fs], ignore_index=True)
+
+
+# ---- 스페인어 캡션에는 영어 문장이 그대로 남은 줄이 있다. 기능어를 세어 스페인어 문장만 쓴다.
+ES_FW = set("el la los las de del con para en por un una su al y se que lo le a".split())
+EN_FW = set("the a an to in of and his for with on at by from as is".split())
+WORD = re.compile(r"[a-záéíóúñü']+")
+
+
+def is_spanish(s) -> bool:
+    if not isinstance(s, str):
+        return False
+    t = WORD.findall(s.lower())
+    return sum(w in ES_FW for w in t) > sum(w in EN_FW for w in t) or (len(t) <= 6 and not any(w in EN_FW for w in t) and bool(t))
+
+
+# ---- 스페인어 단위의 보정. 네트워크(lex_network.py --lang es)와 사전(lex_lexicon.py)이 같이 쓴다.
+# 품사 태거가 낸 잘못된 기본형을 바로잡는다.
+ES_FIX = {"ponchaber": "ponchar", "ponchaberse": "poncharse", "remolcir": "remolcar", "sientar": "sentar", "jonron": "jonrón",
+          "impulsir": "impulsar", "empujir": "empujar", "conectir": "conectar", "fallir": "fallar", "amplíar": "ampliar",
+          "jardin": "jardín", "anotir": "anotar", "fuerzar": "forzar"}
+# spaCy 가 야구 동사의 3인칭 현재형을 명사로 읽은 것(Soto remolca dos ...)과 품사를 잘못 붙인 것을 되돌린다.
+# 규칙으로 후보를 뽑은 뒤 눈으로 확인한 것만 적었다. captura, marca, ayuda 처럼 명사로도 쓰는 말은 건드리지 않는다.
+ES_MERGE = {
+    "remolca|N": "remolcar|V", "remolca|V": "remolcar|V", "conecta|N": "conectar|V", "manda|N": "mandar|V", "anota|N": "anotar|V",
+    "anote|N": "anotar|V", "logra|N": "lograr|V", "pega|N": "pegar|V", "empuja|N": "empujar|V", "empuja|M": "empujar|V",
+    "lanza|N": "lanzar|V", "acerca|M": "acercar|V", "atrapa|N": "atrapar|V", "atrapa|V": "atrapar|V", "sella|N": "sellar|V",
+    "sellan|V": "sellar|V", "empata|N": "empatar|V", "salva|N": "salvar|V", "salta|N": "saltar|V", "tira|N": "tirar|V",
+    "tirándole|N": "tirar|V", "rebota|N": "rebotar|V", "bota|N": "botar|V", "escapa|N": "escapar|V", "pisa|N": "pisar|V",
+    "corre|N": "correr|V", "fildea|N": "fildear|V", "fildea|M": "fildear|V", "vence|N": "vencer|V", "limpia|V": "limpiar|V",
+    "gira|N": "girar|V", "pesca|N": "pescar|V", "fuerza|N": "forzar|V", "persigue|V": "perseguir|V", "enciende|V": "encender|V",
+    "puede|V": "poder|V", "retiran|V": "retirar|V", "ventajar|V": "ventaja|N", "partir|V": "parte|N", "singlir|V": "single|N",
+    "jonrón|V": "jonrón|N", "out|V": "out|N", "strikes|V": "strikes|N", "quieto|V": "quieto|M", "tremendo|V": "tremendo|M",
+    "solo|V": "solo|M", "safe|V": "safe|M",
+}
+# 이름표가 벗겨지지 않은 이름, 자리표시자, 쪼개진 조각. 사전에는 넣지 않는다 (점검에서는 '모르는 말'로 센다).
+DROP = {"en": {"'|N", "ji|N", "kiké|N", "vlad|N", "to-back|N", "hit away|V", "scoreless|V", "at|M"},
+        "es": {"soto's|N", "soto's rbi|N", "a's|N", "ji|N", "ex|M", "home|V", "fans|V"}}
+
+
+def fix_es(us: list[list]) -> list[list]:
+    """스페인어 단위열에 ES_FIX 와 ES_MERGE 를 적용한다 (받은 목록을 고쳐서 돌려준다)."""
+    for u in us:
+        u[0] = ES_FIX.get(u[0], u[0])
+        k = ES_MERGE.get(u[0] + "|" + u[1])
+        if k:
+            u[0], u[1] = k.rsplit("|", 1)
+    return us

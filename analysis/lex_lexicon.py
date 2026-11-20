@@ -25,26 +25,6 @@ import lex_network as NW  # noqa: E402
 import lex_bilingual as LB  # noqa: E402
 
 MIN_F = 30
-ES_FIX = {"ponchaber": "ponchar", "ponchaberse": "poncharse", "remolcir": "remolcar", "sientar": "sentar", "jonron": "jonrón",
-          "impulsir": "impulsar", "empujir": "empujar", "conectir": "conectar", "fallir": "fallar", "amplíar": "ampliar",
-          "jardin": "jardín", "anotir": "anotar", "fuerzar": "forzar"}
-# spaCy 가 야구 동사의 3인칭 현재형을 명사로 읽은 것(Soto remolca dos ...)과 품사를 잘못 붙인 것을 되돌린다.
-# 규칙으로 후보를 뽑은 뒤 눈으로 확인한 것만 적었다. captura, marca, ayuda 처럼 명사로도 쓰는 말은 건드리지 않는다.
-ES_MERGE = {
-    "remolca|N": "remolcar|V", "remolca|V": "remolcar|V", "conecta|N": "conectar|V", "manda|N": "mandar|V", "anota|N": "anotar|V",
-    "anote|N": "anotar|V", "logra|N": "lograr|V", "pega|N": "pegar|V", "empuja|N": "empujar|V", "empuja|M": "empujar|V",
-    "lanza|N": "lanzar|V", "acerca|M": "acercar|V", "atrapa|N": "atrapar|V", "atrapa|V": "atrapar|V", "sella|N": "sellar|V",
-    "sellan|V": "sellar|V", "empata|N": "empatar|V", "salva|N": "salvar|V", "salta|N": "saltar|V", "tira|N": "tirar|V",
-    "tirándole|N": "tirar|V", "rebota|N": "rebotar|V", "bota|N": "botar|V", "escapa|N": "escapar|V", "pisa|N": "pisar|V",
-    "corre|N": "correr|V", "fildea|N": "fildear|V", "fildea|M": "fildear|V", "vence|N": "vencer|V", "limpia|V": "limpiar|V",
-    "gira|N": "girar|V", "pesca|N": "pescar|V", "fuerza|N": "forzar|V", "persigue|V": "perseguir|V", "enciende|V": "encender|V",
-    "puede|V": "poder|V", "retiran|V": "retirar|V", "ventajar|V": "ventaja|N", "partir|V": "parte|N", "singlir|V": "single|N",
-    "jonrón|V": "jonrón|N", "out|V": "out|N", "strikes|V": "strikes|N", "quieto|V": "quieto|M", "tremendo|V": "tremendo|M",
-    "solo|V": "solo|M", "safe|V": "safe|M",
-}
-# 이름표가 벗겨지지 않은 이름, 자리표시자, 쪼개진 조각. 사전에는 넣지 않는다 (점검에서는 '모르는 말'로 센다).
-DROP = {"en": {"'|N", "ji|N", "kiké|N", "vlad|N", "to-back|N", "hit away|V", "scoreless|V", "at|M"},
-        "es": {"soto's|N", "soto's rbi|N", "a's|N", "ji|N", "ex|M", "home|V", "fans|V"}}
 EVENT_KO = {
     "home_run": "홈런", "single": "단타", "double": "2루타", "triple": "3루타", "strikeout": "삼진", "walk": "볼넷",
     "intent_walk": "고의사구", "field_out": "범타", "sac_fly": "희생플라이", "sac_bunt": "희생번트",
@@ -63,14 +43,8 @@ def es_seqs(root, U, holdout: bool):
     for r in cp[m].itertuples(index=False):
         et = r.event_type if r.linked_is_last == 1 and isinstance(r.event_type, str) else ""
         for reg, txt in (("capt", r.title_es_m), ("capd", r.desc_es_m)):
-            if LB.is_spanish(txt):
-                us = X.text_units(txt, U)
-                for u in us:
-                    u[0] = ES_FIX.get(u[0], u[0])
-                    k = ES_MERGE.get(u[0] + "|" + u[1])
-                    if k:
-                        u[0], u[1] = k.rsplit("|", 1)
-                out.append([reg, et, "", 1, us, -1])
+            if X.is_spanish(txt):
+                out.append([reg, et, "", 1, X.fix_es(X.text_units(txt, U)), -1])
     return out
 
 
@@ -166,7 +140,7 @@ def main() -> int:
         left_.remove(c)
     gname[left_[0]] = "run"
 
-    keys_en = [k for k, c in f_en.items() if sum(c.values()) >= MIN_F and k not in DROP["en"]]
+    keys_en = [k for k, c in f_en.items() if sum(c.values()) >= MIN_F and k not in X.DROP["en"]]
     cap_f = {k: f_en[k]["capt"] + f_en[k]["capd"] for k in keys_en}
     co = defaultdict(list)
     for name in ("cooc_cap_en.csv", "cooc_off_en.csv"):
@@ -255,7 +229,7 @@ def main() -> int:
 
     # ------------------------------------------------ 스페인어
     f_es, ev_es, forms_es = tables(seqs_es)
-    keys_es = [k for k, c in f_es.items() if sum(c.values()) >= MIN_F and k not in DROP["es"]]
+    keys_es = [k for k, c in f_es.items() if sum(c.values()) >= MIN_F and k not in X.DROP["es"]]
     fq, nodes_es, edges_es, n_sent = NW.cooc_network(seqs_es, {"capt", "capd"})
     co_es = defaultdict(list)
     for a, b, c, s in sorted([e for e in edges_es if e[2] >= 30], key=lambda e: -e[3]):
@@ -289,7 +263,7 @@ def main() -> int:
         v["alt"] = [k for k in v["alt"] if k in en_units]
         xs = defaultdict(float)
         for k, p_ in v["x"]:
-            xs[ES_MERGE.get(k, k)] += p_
+            xs[X.ES_MERGE.get(k, k)] += p_
         v["x"] = [[k, round(p_, 2)] for k, p_ in xs.items() if k in es_units]
     for v in es_units.values():
         v["co"] = [k for k in v["co"] if k in es_units]
