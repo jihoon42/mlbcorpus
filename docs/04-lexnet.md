@@ -245,57 +245,69 @@
 
 ## 7. 파일 지도와 재현
 
-코드는 `analysis/` 아래에 있다.
+코드는 `analysis/` 아래에 있다. 걸리는 시간은 M1 Pro 맥(8코어)에서 잰 것이다.
 
 | 파일 | 하는 일 | 걸리는 시간 |
 |---|---|---|
-| `lex_extract.py` | 원본에서 타석·캡션·리캡 표를 뽑고 이름을 가린다 | 약 3분 (4코어) |
-| `lex_units.py` | 문장을 표현 단위로 바꾼다 (`--lang en`, `--lang es`) | 언어당 약 3분 |
-| `lex_network.py` | 공출현·이분 네트워크, 중심성, 커뮤니티, 타구 수치 | 1분 |
-| `lex_bilingual.py` | 영어·스페인어 대응, 시즌별 변화 | 30초 |
-| `lex_figs.py` | 그림 7장 (`docs/figs/lexnet/`) | 20초 |
-| `lex_lexicon.py` | 표현 사전(`web/lexicon.json`, `web/lexicon.js`)과 점검(`lexicon_eval.json`) | 약 2분 |
-| `lex_gloss_ko.tsv` | 한국어 뜻. 손으로 단 것이고 여기에 줄을 더하면 사전에 들어간다 | |
+| `lex_build.py` | 아래 스크립트를 차례로 돌려 사전과 맞대결 자료를 원본에서 다시 만든다 | 처음부터 약 9분 |
+| `lex_extract.py` | 원본에서 타석·캡션·리캡 표를 뽑고 이름을 가린다. `--step pbp_es`는 스페인어 기록 문장 표를 만든다 | 75초, 13초 |
+| `lex_units.py` | 문장을 표현 단위로 바꾼다 (`--lang en`, `--lang es`) | 언어당 약 2분 |
+| `lex_network.py` | 공출현·이분 네트워크, 중심성, 커뮤니티, 타구 수치 (`--lang en`, `--lang es`) | 언어당 40초 |
+| `lex_official.py` | 두 언어의 기록 문장을 견준다 (`official_compare.json`) | 13초 |
+| `lex_bilingual.py` | 영어·스페인어 캡션 대응, 시즌별 변화 | 30초 |
+| `lex_lexicon.py` | 표현 사전(`web/lexicon.json`, `web/lexicon.js`)과 점검(`lexicon_eval.json`) | 50초 |
 | `lex_relations.py` | 선수 사이의 관계(`web/relations.js`)와 건수(`rel_eval.json`) | 20초 |
-| `lexlib.py` | 위 스크립트가 같이 쓰는 함수 | |
+| `lex_figs.py` | 그림 7장 (`docs/figs/lexnet/`). `lex_build.py --figs`를 줬을 때만 돈다 | 20초 |
+| `lex_gloss_ko.tsv` | 한국어 뜻. 손으로 단 것이고 여기에 줄을 더하면 사전에 들어간다 | |
+| `lexlib.py` | 위 스크립트가 같이 쓰는 함수, 스페인어 단위의 보정(`ES_FIX`, `ES_MERGE`, `DROP`), 기준 날짜 | |
 
-다시 만드는 순서는 다음과 같다. 한 번에 3분을 넘지 않게 조각으로 나눠 돌도록 되어 있고, 끝난 조각은 건너뛴다.
+다시 만드는 명령은 하나다.
 
 ```bash
-python3 analysis/lex_extract.py --nchunks 16 --chunks 0,1,2,3,4,5,6,7 --procs 4
-python3 analysis/lex_extract.py --nchunks 16 --chunks 8,9,10,11,12,13,14,15 --procs 4
-python3 analysis/lex_units.py --lang en --nshards 4 --shards 0,1,2,3 --procs 4
-python3 analysis/lex_units.py --lang es --nshards 4 --shards 0,1,2,3 --procs 4
-python3 analysis/lex_network.py --step seqs && python3 analysis/lex_network.py --step net
-python3 analysis/lex_bilingual.py
-python3 analysis/lex_figs.py
-python3 analysis/lex_lexicon.py
-python3 analysis/lex_relations.py
+uv sync --group analysis                                # 처음 한 번. 분석용 패키지와 spaCy 모델을 깐다
+uv run --group analysis python analysis/lex_build.py
 ```
 
-필요한 패키지는 pandas, numpy, spacy(`en_core_web_sm`, `es_core_news_sm`), networkx, python-louvain, scikit-learn, matplotlib이고 orjson이 있으면 빨라진다. 이번에는 폴더에 연결된 Cowork 셸(Python 3.10)에서 돌렸고 프로젝트의 uv 환경에는 아직 넣지 않았다. 맥에서 돌리려면 `uv add spacy networkx python-louvain scikit-learn matplotlib orjson` 뒤 `uv run python -m spacy download en_core_web_sm`과 `es_core_news_sm`을 받으면 된다.
+단계는 extract, pbp_es, units_en, units_es, net_en, net_es, official, bilingual, lexicon, relations 순서로 돌고, 끝에 `data/tables/lex/build_report.md`를 쓴다. 보고서에는 자료와 사전의 크기, 4.2절의 점검 표에 스페인어 기록 문장을 더한 것, 직전 보고서와 달라진 숫자가 들어간다. 단계마다 입력 파일의 목록과 스크립트의 내용, 기준 날짜로 지문을 떠 두고 지문이 그대로이면 건너뛴다. 원본에 경기가 하나라도 늘면 extract부터 다시 돈다. 조각은 경기 목록을 번호순으로 나눈 것이라 경기가 늘면 조각마다 드는 경기가 달라지기 때문이다. 조각으로 도는 단계가 중간에 끊기면, 같은 명령을 다시 돌렸을 때 끝난 조각은 건너뛰고 이어서 만든다.
 
-결과 파일은 `data/tables/lex/`에 있다(git 제외).
+| 옵션 | 하는 일 |
+|---|---|
+| `--holdout-from 2026-09-01` | 이 날짜부터의 경기를 모델에 쓰지 않고 점검에만 쓴다. 사전과 맞대결 자료의 `train_until`이 이 값에서 나온다 |
+| `--force` | 모든 단계를 다시 만든다 |
+| `--from 단계`, `--only 단계` | 그 단계부터 끝까지, 또는 그 단계만 다시 만든다 |
+| `--figs` | 그림도 다시 그린다 |
+| `--dry-run` | 무엇을 왜 다시 만들지만 보여 준다 |
 
-- `plays.c*.csv.gz`, `caps.c*.csv.gz`, `recaps.c*.jsonl.gz`: 타석, 캡션, 리캡 표
-- `units_en.s*.jsonl.gz`, `units_es.s*.jsonl.gz`: 문장별 표현 단위
-- `nodes_en.csv`: 표현별 빈도, 사건 분포, 중심성, 커뮤니티
-- `cooc_cap_en.csv`, `cooc_off_en.csv`, `cooc_all_en.csv`: 공출현 엣지
-- `bip_en.csv`, `lead_en.csv`: 사건–표현 엣지, 사건별 머리 표현 분포
-- `para_en.csv`, `slots_en.csv`: 계열 관계 엣지
-- `nuance_en.csv`, `nuance_obj_en.csv`: 동사·명사별 타구 수치
-- `lead_es.csv`, `obj_es.csv`, `specific_vocab.csv`, `diversity_season.csv`, `align_lead.csv`, `align_units.csv`: 스페인어와 대응
-- `net_en.json`, `bilingual.json`: 요약 수치
-- `lexicon_eval.json`: 사전을 처음 보는 경기로 점검한 수치
+같은 원본과 같은 버전이면 결과가 글자 그대로 같다(`.gz`는 풀어서 견줬을 때). 11월 20일의 첫 결과는 그렇지 않았다. 그래프에 노드를 넣는 순서가 Python의 문자열 해시를 따라 실행마다 달라졌고, Louvain은 seed가 같아도 그 순서에 따라 다른 커뮤니티를 냈다. 지금은 노드를 정렬해서 넣는다.
+
+필요한 패키지는 `pyproject.toml`의 dependency group `analysis`에 버전을 고정해 두었다. spacy 3.8.18과 모델 `en_core_web_sm`, `es_core_news_sm` 3.8.0, networkx 3.4.2, python-louvain 0.16, scikit-learn 1.7.2, pandas 2.3.3, numpy 2.2.6, matplotlib 3.10.9, orjson 3.13.0, scipy 1.16.3이다. scipy만 처음 분석한 환경(1.15.3)과 다르다. 그 버전의 wheel이 macOS 27에서 읽히지 않아서 올렸고, 결과는 같다. 맞대결 자료는 `data/tables/player_game.csv.gz`(`analysis/build_player_game.py`)의 출전 명단도 쓴다. 이 파일은 `lex_build.py`가 만들지 않는다.
+
+결과 파일은 `data/tables/lex/`에 있다(git 제외). `{en,es}`는 언어마다 하나씩 있다는 뜻이다.
+
+- `plays.c*.csv.gz`, `caps.c*.csv.gz`, `recaps.c*.jsonl.gz`, `names.c*.jsonl.gz`: 타석, 캡션, 리캡 표와 경기별 이름 목록
+- `pbp_es.c*.csv.gz`: 스페인어 기록 문장. `plays`와 줄 수와 순서가 같다
+- `units_{en,es}.s*.jsonl.gz`: 문장별 표현 단위
+- `nodes_{en,es}.csv`: 표현별 빈도, 사건 분포, 중심성, 커뮤니티
+- `cooc_cap_{en,es}.csv`, `cooc_off_{en,es}.csv`, `cooc_all_{en,es}.csv`: 공출현 엣지
+- `bip_{en,es}.csv`: 사건–표현 엣지
+- `lead_en.csv`, `lead_reg_es.csv`: 사건별 머리 표현 분포 (기록 문장, 캡션 제목, 캡션 설명)
+- `para_{en,es}.csv`, `slots_{en,es}.csv`: 계열 관계 엣지
+- `nuance_{en,es}.csv`, `nuance_obj_{en,es}.csv`: 동사·명사별 타구 수치
+- `mwe_{en,es}.json`: 한 단위로 묶은 두 단어 표현
+- `lead_es.csv`, `obj_es.csv`, `specific_vocab.csv`, `diversity_season.csv`, `align_lead.csv`, `align_units.csv`: 영어·스페인어 캡션의 대응
+- `official_compare.json`: 두 언어의 기록 문장을 견준 숫자 (문장과 표현의 수, 머리 표현의 유효 가짓수, 문장 틀, 네트워크)
+- `net_{en,es}.json`, `bilingual.json`: 요약 수치
+- `lexicon_eval.json`: 사전을 처음 보는 경기로 점검한 수치, 스페인어 묶음에 이름을 붙인 표
 - `rel_rows.csv.gz`, `rel_eval.json`: 관계 캡션 한 건당 한 줄(문장 없음)과 건수
-- `net_cap_en.gexf`: Gephi에서 열 수 있는 캡션 네트워크
+- `net_cap_{en,es}.gexf`: Gephi에서 열 수 있는 캡션 네트워크
+- `build_report.md`, `build_state.json`, `logs/`: 빌드 보고서, 단계별 지문, 단계별 출력
 
-수집기에는 스페인어 기록 문장을 받는 옵션을 붙였다(`src/mlbcorpus/config.py`, `endpoints.py`, `crawl.py`, `cli.py`, 테스트 2개 추가, 51개 통과).
+`web/`의 사전 파일이 화면이 기대하는 꼴인지는 `tests/test_lexicon_files.py`가 지킨다(`uv run pytest -q`). `data/` 없이 `web/`의 파일만 읽는다.
+
+수집기에는 스페인어 기록 문장을 받는 옵션을 붙였다(`src/mlbcorpus/config.py`, `endpoints.py`, `crawl.py`, `cli.py`, 테스트 2개 추가). 이미 받은 경기에 스페인어 기록 문장만 더할 때는 아래처럼 돌리고, 새 경기까지 받으려면 `--no-refresh-schedule`을 뺀다.
 
 ```bash
 uv run mlbcorpus crawl --seasons 2026 --pbp es --no-refresh-schedule
 ```
 
 서비스는 `web/` 아래에 있다. `index.html`이 뼈대, `app.css`가 모양, `app.js`가 동작이고 `lexicon.js`가 사전, `relations.js`가 맞대결 자료다(`lexicon.json`은 사전과 같은 내용). 여는 법은 `web/README.md`에 있다.
-
-11월 20일 낮까지의 작업은 커밋되어 있다(`4ab870f`까지). 그 뒤에 다시 짠 서비스(`web/index.html`, `web/app.css`, `web/app.js`, `web/README.md`)와 이 문서의 고친 부분은 커밋 전이다.

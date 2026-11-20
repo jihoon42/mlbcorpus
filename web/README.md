@@ -51,12 +51,15 @@
 | `lexicon.json` | 같은 사전의 JSON판 |
 | `relations.js` | 맞대결 자료. 맞대결 화면을 처음 열 때 읽는다 |
 
-사전은 `analysis/lex_lexicon.py`가 만든다. 표현과 통계만 들어 있고 기사나 캡션의 원문은 없다. 한국어 뜻은 `analysis/lex_gloss_ko.tsv`에 있고, 줄을 더한 뒤 아래 명령을 다시 돌리면 사전에 들어간다.
+사전과 맞대결 자료는 `analysis/lex_build.py`가 원본에서부터 한 번에 만든다. 표현과 통계만 들어 있고 기사나 캡션의 원문은 없다. 한국어 뜻은 `analysis/lex_gloss_ko.tsv`에 있고, 줄을 더한 뒤 아래 명령을 다시 돌리면 사전에 들어간다. 바뀐 것이 있는 단계만 다시 돌기 때문에 뜻만 고쳤을 때는 사전과 맞대결 자료만 다시 만들고 1분 안에 끝난다.
 
 ```bash
-python3 analysis/lex_lexicon.py
-python3 analysis/lex_relations.py   # 맞대결 자료. 사전을 만든 뒤에 돌린다
+uv sync --group analysis                                 # 처음 한 번. 분석용 패키지와 spaCy 모델을 깐다
+uv run --group analysis python analysis/lex_build.py     # 사전(lexicon.json, lexicon.js)과 맞대결 자료(relations.js)
+uv run pytest -q tests/test_lexicon_files.py             # 화면이 기대하는 꼴인지 확인
 ```
+
+단계와 옵션(`--force`, `--from`, `--only`, `--holdout-from`)은 `docs/04-lexnet.md` 7절에 있다. 끝나면 `data/tables/lex/build_report.md`에 사전의 크기와 점검 숫자가 적힌다.
 
 맞대결 자료에도 선수 이름, 동사, 횟수, 타석 번호만 있고 문장은 없다.
 
