@@ -311,3 +311,9 @@ uv run mlbcorpus crawl --seasons 2026 --pbp es --no-refresh-schedule
 ```
 
 서비스는 `web/` 아래에 있다. `index.html`이 뼈대, `app.css`가 모양, `app.js`가 동작이고 `lexicon.js`가 사전, `relations.js`가 맞대결 자료다(`lexicon.json`은 사전과 같은 내용). 여는 법은 `web/README.md`에 있다.
+
+페이지가 실제 API에서도 도는지는 `tools/check_web_live.py`로 본다. `web/`을 임시 포트로 띄우고 설치된 Chrome을 열어, 월드시리즈 5차전(2026-10-28)의 읽기·문제·기사·맞대결 화면과 정규시즌 하루, 연장전 한 경기의 읽기 화면에 있어야 할 것이 있는지 센다. 브라우저는 새로 받지 않는다.
+
+```bash
+uv run --group web python tools/check_web_live.py
+```
