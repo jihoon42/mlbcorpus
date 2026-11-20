@@ -278,7 +278,7 @@ uv run --group analysis python analysis/lex_build.py
 | `--figs` | 그림도 다시 그린다 |
 | `--dry-run` | 무엇을 왜 다시 만들지만 보여 준다 |
 
-같은 원본과 같은 버전이면 결과가 글자 그대로 같다(`.gz`는 풀어서 견줬을 때). 11월 20일의 첫 결과는 그렇지 않았다. 그래프에 노드를 넣는 순서가 Python의 문자열 해시를 따라 실행마다 달라졌고, Louvain은 seed가 같아도 그 순서에 따라 다른 커뮤니티를 냈다. 지금은 노드를 정렬해서 넣는다.
+같은 원본과 같은 버전이면 결과가 글자 그대로 같다(`.gz`는 풀어서 견줬을 때). 11월 20일의 첫 결과는 그렇지 않았다. 그래프에 노드를 넣는 순서가 Python의 문자열 해시를 따라 실행마다 달라졌고, Louvain은 seed가 같아도 그 순서에 따라 다른 커뮤니티를 냈다. 지금은 노드를 정렬해서 넣는다. 표의 줄도 경기 번호순으로 읽는다. 조각 나누기가 달라져도 줄 순서가 같아서, 기준 날짜 뒤의 경기를 더 받아도 사전과 맞대결 자료는 그대로이고 점검에 쓰는 경기만 늘어난다.
 
 필요한 패키지는 `pyproject.toml`의 dependency group `analysis`에 버전을 고정해 두었다. spacy 3.8.18과 모델 `en_core_web_sm`, `es_core_news_sm` 3.8.0, networkx 3.4.2, python-louvain 0.16, scikit-learn 1.7.2, pandas 2.3.3, numpy 2.2.6, matplotlib 3.10.9, orjson 3.13.0, scipy 1.16.3이다. scipy만 처음 분석한 환경(1.15.3)과 다르다. 그 버전의 wheel이 macOS 27에서 읽히지 않아서 올렸고, 결과는 같다. 맞대결 자료는 `data/tables/player_game.csv.gz`(`analysis/build_player_game.py`)의 출전 명단도 쓴다. 이 파일은 `lex_build.py`가 만들지 않는다.
 
