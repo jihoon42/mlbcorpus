@@ -30,6 +30,25 @@ notebooks = [
     "nltk>=3.9",
     "kiwipiepy>=0.20",
 ]
+# 표현 네트워크 분석용 (analysis/lex_*.py):  uv sync --group analysis
+# 2026-11-20 의 결과를 낸 버전으로 고정한다. 버전이 바뀌면 품사 태깅과 커뮤니티가 달라질 수 있다.
+# spaCy 모델 두 개는 PyPI 에 없어서 wheel 주소로 받는다.
+analysis = [
+    "spacy==3.8.18",
+    "networkx==3.4.2",
+    "python-louvain==0.16",
+    "scikit-learn==1.7.2",
+    "pandas==2.3.3",
+    "numpy==2.2.6",
+    # scipy 는 2026-11-20 의 실행에서 1.15.3 이었다. 그 버전의 wheel 은 macOS 27 에서 읽히지 않아(dyld 가 _spropack 을
+    # 거부한다) 가장 가까운 윗 버전으로 올렸다. 1.16 은 Python 3.11 부터라서 3.10 에서는 1.15.3 을 그대로 쓴다.
+    "scipy==1.16.3 ; python_version >= '3.11'",
+    "scipy==1.15.3 ; python_version < '3.11'",
+    "matplotlib==3.10.9",
+    "orjson==3.13.0",
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+    "es-core-news-sm @ https://github.com/explosion/spacy-models/releases/download/es_core_news_sm-3.8.0/es_core_news_sm-3.8.0-py3-none-any.whl",
+]
 
 [build-system]
 requires = ["hatchling"]
