@@ -9,14 +9,22 @@
   plays.cNN.csv.gz     타석당 한 줄
   caps.cNN.csv.gz      하이라이트 항목당 한 줄 (영어·스페인어 나란히)
   recaps.cNN.jsonl.gz  경기·언어당 한 줄 (headline, 본문 텍스트)
-  names.cNN.jsonl.gz   경기별 선수 이름 목록 (스페인어 기록 문장을 가릴 때 다시 쓴다)
+  names.cNN.jsonl.gz   경기별 선수 이름 목록과 이름 토막 (스페인어 기록 문장을 가릴 때 다시 쓴다)
   stats.cNN.json       조각별 집계
+
+--step pbp_es 는 위 표가 있는 조각에 스페인어 기록 문장을 붙인다.
+  pbp.es.json.gz           타석별 스페인어 기록 문장 (allPlays[].result.description)
+을 읽어
+  pbp_es.cNN.csv.gz        타석당 한 줄. plays.cNN 과 줄 수와 순서가 같다
+  stats_pbp_es.cNN.json    조각별 집계 (빈 문장, 사건 종류가 영어와 다른 타석 등)
+를 쓴다. 경기 목록과 사건 종류는 plays.cNN 에서, 이름 목록은 names.cNN 에서 가져온다.
 
 선수 이름은 <P>, 그 밖의 고유명사(팀, 구장, 도시)는 <N> 으로 가린 문장을 같이 쓴다.
 표현 네트워크의 노드가 사람 이름으로 채워지지 않게 하기 위해서다.
 
 사용 (한 번에 3분 안에 끝나도록 조각으로 나눠 돈다. 끝난 조각은 건너뛴다):
     python3 analysis/lex_extract.py --nchunks 16 --chunks 0,1,2,3 --procs 4
+    python3 analysis/lex_extract.py --step pbp_es --nchunks 16 --chunks 0,1,2,3 --procs 4
 """
 from __future__ import annotations
 
@@ -63,6 +71,7 @@ CAP_COLS = [
     "title_en", "desc_en", "title_es", "desc_es", "title_en_m", "desc_en_m", "title_es_m", "desc_es_m",
     "taxonomy", "n_players",
 ]
+PBP_ES_COLS = ["game_pk", "season", "date", "at_bat_index", "event_type", "desc_es", "desc_es_m"]
 
 
 CTRL_RX = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -253,7 +262,9 @@ def process_game(season: int, pk: int, gdir: Path, gm: dict, w_play, w_cap, f_re
                 if pi.get(k):
                     extra.add(pi[k])
     rx, toks = build_masker(names, extra)
-    f_names.write(json.dumps({"pk": pk, "names": sorted(names)}, ensure_ascii=False) + "\n")
+    # extra(법적 이름, 부르는 이름의 토막)까지 남겨야 같은 가리개를 다시 만들 수 있다.
+    # 스페인어 기록 문장은 명단과 다르게 Nicholas Castellanos 처럼 적는 일이 있어서 이 토막이 필요하다.
+    f_names.write(json.dumps({"pk": pk, "names": sorted(names), "extra": sorted(extra)}, ensure_ascii=False) + "\n")
 
     gtype, date = gm.get("type", ""), gm.get("date", "")
     pid_map = {}
@@ -394,10 +405,93 @@ def run_chunk(args):
     return chunk, "done", st["seconds"]
 
 
+def run_pbp_es_chunk(args):
+    """스페인어 기록 문장 조각 하나. 어느 경기의 어느 타석을 쓸지는 plays.cNN 을 그대로 따른다.
+
+    그래서 pbp_es.cNN 은 plays.cNN 과 (game_pk, at_bat_index) 로 1:1 이고 줄 순서도 같다. pbp.es 에 없는 타석은
+    문장을 비워 두고, pbp.es 에만 있는 타석은 쓰지 않는다 (둘 다 집계에 건수를 남긴다).
+    이름은 names.cNN 의 목록으로 가린다. 스페인어판이 악센트를 붙여 적은 이름(Josué De Paula)은 mask 가
+    악센트를 떼고 맞추므로 같이 가려지고, 명단과 다르게 적은 이름(Nicholas Castellanos)은 이름 토막으로 가려진다.
+    """
+    root, out_dir, chunk, nchunks, force = args
+    root, out_dir = Path(root), Path(out_dir)
+    tag = f"c{chunk:02d}"
+    done = out_dir / f"stats_pbp_es.{tag}.json"
+    if done.exists() and not force:
+        return chunk, "skip", 0.0
+    plays_path, names_path = out_dir / f"plays.{tag}.csv.gz", out_dir / f"names.{tag}.jsonl.gz"
+    if not plays_path.exists() or not names_path.exists():
+        sys.stderr.write(f"[{tag}] plays 나 names 조각이 없다. --step tables 를 먼저 돌린다\n")
+        return chunk, "missing", 0.0
+    t0 = time.time()
+    names = {}
+    with gzip.open(names_path, "rt", encoding="utf-8") as f:
+        for line in f:
+            d = json.loads(line)
+            names[d["pk"]] = (d["names"], d.get("extra") or [])
+    games, order = {}, []  # pk → (season, date, [(at_bat_index, event_type), ...])
+    with gzip.open(plays_path, "rt", encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            pk = int(r["game_pk"])
+            if pk not in games:
+                games[pk] = (int(r["season"]), r["date"], [])
+                order.append(pk)
+            games[pk][2].append((int(r["at_bat_index"]), r["event_type"]))
+    st = {k: 0 for k in ("games", "plays", "no_pbp", "missing_in_pbp", "extra_in_pbp", "empty_desc", "event_mismatch", "errors")}
+    mismatch = {}
+    raw = root / "data" / "raw" / "games"
+    out = out_dir / f"pbp_es.{tag}.csv.gz"
+    tmp = out.with_name(out.name + ".part")
+    with gzip.open(tmp, "wt", encoding="utf-8", newline="", compresslevel=5) as f:
+        w = csv.writer(f)
+        w.writerow(PBP_ES_COLS)
+        for pk in order:
+            season, date, rows = games[pk]
+            by_abi = {}
+            path = raw / str(season) / str(pk) / "pbp.es.json.gz"
+            if path.exists():
+                try:
+                    for p in load_gz(path).get("allPlays") or []:
+                        res = p.get("result") or {}
+                        abi = (p.get("about") or {}).get("atBatIndex", p.get("atBatIndex"))
+                        by_abi[abi] = (txt(res.get("description")), res.get("eventType") or "")
+                except Exception as exc:  # 한 경기 때문에 조각 전체가 죽지 않게
+                    st["errors"] += 1
+                    by_abi = {}
+                    sys.stderr.write(f"[{tag}] game {pk}: {type(exc).__name__}: {exc}\n")
+            else:
+                st["no_pbp"] += 1
+            nm, extra = names.get(pk, ((), ()))
+            rx, toks = build_masker(set(nm), extra)  # 영어 문장을 가릴 때와 같은 가리개
+            seen = set()
+            for abi, et in rows:
+                desc, et_es = by_abi.get(abi, ("", None))
+                seen.add(abi)
+                if et_es is None:
+                    st["missing_in_pbp"] += 1
+                elif et_es != et:
+                    st["event_mismatch"] += 1
+                    key = f"{et} > {et_es}"
+                    mismatch[key] = mismatch.get(key, 0) + 1
+                if not desc:
+                    st["empty_desc"] += 1
+                w.writerow([pk, season, date, abi, et, desc, mask(desc, rx, toks)])
+            st["extra_in_pbp"] += sum(1 for abi in by_abi if abi not in seen)
+            st["plays"] += len(rows)
+            st["games"] += 1
+    tmp.replace(out)
+    st["event_mismatch_pairs"] = dict(sorted(mismatch.items(), key=lambda kv: -kv[1])[:20])
+    st["seconds"] = round(time.time() - t0, 1)
+    done.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+    return chunk, "done", st["seconds"]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=".")
     ap.add_argument("--out", default="data/tables/lex")
+    ap.add_argument("--step", default="tables", choices=["tables", "pbp_es"],
+                    help="tables: 타석·캡션·리캡·이름 표. pbp_es: 스페인어 기록 문장 표 (tables 가 끝난 조각에만)")
     ap.add_argument("--nchunks", type=int, default=16)
     ap.add_argument("--chunks", default="0,1,2,3")
     ap.add_argument("--procs", type=int, default=4)
@@ -407,10 +501,13 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     chunks = [int(x) for x in a.chunks.split(",") if x.strip() != ""]
     jobs = [(a.root, str(out_dir), c, a.nchunks, a.force) for c in chunks]
+    worker = run_chunk if a.step == "tables" else run_pbp_es_chunk
+    failed = False
     with Pool(min(a.procs, len(jobs))) as pool:
-        for chunk, status, sec in pool.imap_unordered(run_chunk, jobs):
+        for chunk, status, sec in pool.imap_unordered(worker, jobs):
+            failed = failed or status == "missing"
             print(f"chunk {chunk:02d}: {status} ({sec}s)", flush=True)
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
