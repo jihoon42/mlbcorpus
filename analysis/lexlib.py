@@ -1,10 +1,12 @@
 """표현 네트워크 스크립트들이 같이 쓰는 읽기·집계 함수."""
 from __future__ import annotations
 
+import datetime
 import glob
 import gzip
 import json
 import math
+import os
 import re
 from collections import Counter
 from pathlib import Path
@@ -13,7 +15,22 @@ import pandas as pd
 
 from lex_units import split_sents
 
-HOLDOUT_FROM = "2026-09-01"  # 이 날짜부터의 경기는 모델을 만들 때 쓰지 않고 점검에만 쓴다
+# 이 날짜부터의 경기는 모델을 만들 때 쓰지 않고 점검에만 쓴다. 바꾸려면 lex_build.py --holdout-from 을 쓴다
+# (스크립트를 따로 돌릴 때는 환경 변수 LEX_HOLDOUT_FROM). 모든 단계가 같은 날짜로 돌아야 한다.
+HOLDOUT_FROM = os.environ.get("LEX_HOLDOUT_FROM") or "2026-09-01"
+datetime.date.fromisoformat(HOLDOUT_FROM)  # YYYY-MM-DD 가 아니면 여기서 멈춘다
+
+
+def train_until() -> str:
+    """모델을 만드는 데 쓴 마지막 날 (기준 날짜의 하루 전)."""
+    return (datetime.date.fromisoformat(HOLDOUT_FROM) - datetime.timedelta(days=1)).isoformat()
+
+
+def built_date(old_meta: dict | None, same: bool) -> str:
+    """파일의 '만든 날짜'. 내용이 직전 파일과 같으면(same) 직전 날짜를 그대로 둔다. 날짜 하나 때문에 파일이 매일 달라지지 않게."""
+    if same and old_meta and old_meta.get("built"):
+        return old_meta["built"]
+    return datetime.date.today().isoformat()
 
 
 def lex_dir(root=".") -> Path:

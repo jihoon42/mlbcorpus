@@ -21,7 +21,6 @@ web/lexicon.json 의 '글에 나오는 꼴'로 동사의 기본형을 찾으므�
 from __future__ import annotations
 
 import argparse
-import datetime
 import json
 import sys
 from collections import Counter, defaultdict
@@ -249,14 +248,20 @@ def main() -> int:
             "oe": pick(outs, lambda t: t.o), "ie": pick(ins, lambda t: t.s)}
     used = set(ent) | {str(x[0]) for v in ent.values() for x in v["oe"] + v["ie"]}
     out = {
-        "meta": {"built": datetime.date.today().isoformat(), "train_until": "2026-08-31" if full else "", "captions": int(len(e)),
+        "meta": {"built": "", "train_until": X.train_until() if full else "", "captions": int(len(e)),
                  "pairs": int(len(pairs)), "players": int(deg.size), "centers": len(ent)},
         "fam": FAM_KO, "verbs": verbs,
         "names": {k: names.get(int(k), "?") for k in sorted(used)},
         "p": ent,
     }
-    blob = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     dst = Path(root) / a.out
+    try:  # 만든 날짜: 내용이 직전 파일과 같으면 그 날짜를 그대로 둔다
+        old = json.loads(dst.read_text(encoding="utf-8").removeprefix("window.RELATIONS=").rstrip().removesuffix(";"))
+    except (OSError, ValueError):
+        old = None
+    same = bool(old) and {**old, "meta": {**old.get("meta", {}), "built": ""}} == json.loads(json.dumps(out))
+    out["meta"]["built"] = X.built_date((old or {}).get("meta"), same)
+    blob = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     dst.write_text("window.RELATIONS=" + blob + ";\n", encoding="utf-8")
 
     summary = {

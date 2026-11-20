@@ -9,7 +9,7 @@
      ("<P> to 3rd.")은 빼고 세고, 빼지 않은 수도 같이 적는다
   4. 기록 문장 공출현 네트워크의 크기와 모듈성
 
-2026-09-01 이후 경기는 네트워크와 마찬가지로 쓰지 않는다.
+기준 날짜(lexlib.HOLDOUT_FROM. 기본 2026-09-01) 이후 경기는 네트워크와 마찬가지로 쓰지 않는다.
 
 만드는 것: data/tables/lex/official_compare.json   (틀에는 이름과 숫자가 가려져 있다)
 사용:      python3 analysis/lex_official.py

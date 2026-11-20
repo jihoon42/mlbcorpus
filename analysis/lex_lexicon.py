@@ -9,7 +9,8 @@
 다수결로 붙인 것이고(name_groups_es), 바꿔 쓸 말(alt)은 para_es.csv 에서 영어와 같은 조건으로 고른다.
 타구 수치(num)는 영어에만 있다.
 
-점검은 모델을 만들 때 쓰지 않은 2026-09-01 이후 경기로 한다 (data/tables/lex/lexicon_eval.json).
+점검은 모델을 만들 때 쓰지 않은 경기(기준 날짜 lexlib.HOLDOUT_FROM 부터. 기본 2026-09-01)로 한다
+(data/tables/lex/lexicon_eval.json).
 """
 from __future__ import annotations
 
@@ -362,7 +363,7 @@ def main() -> int:
         v["x"] = [[k, p_] for k, p_ in v["x"] if k in en_units]
 
     out = {
-        "meta": {"built": "2026-11-20", "train_until": "2026-08-31", "min_freq": MIN_F,
+        "meta": {"built": "", "train_until": X.train_until(), "min_freq": MIN_F,
                  "n_en": len(en_units), "n_es": len(es_units),
                  "glossed_en": sum("ko" in v for v in en_units.values()), "glossed_es": sum("ko" in v for v in es_units.values())},
         "groups": GROUP_KO, "events": EVENT_KO,
@@ -371,6 +372,12 @@ def main() -> int:
     }
     web = Path(root) / "web"
     web.mkdir(exist_ok=True)
+    try:  # 만든 날짜: 내용이 직전 사전과 같으면 그 날짜를 그대로 둔다
+        old = json.loads((web / "lexicon.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = None
+    same = bool(old) and {**old, "meta": {**old.get("meta", {}), "built": ""}} == json.loads(json.dumps(out, ensure_ascii=False))
+    out["meta"]["built"] = X.built_date((old or {}).get("meta"), same)
     blob = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
     (web / "lexicon.json").write_text(blob, encoding="utf-8")
     (web / "lexicon.js").write_text("window.LEXICON=" + blob + ";\n", encoding="utf-8")  # file:// 로 열어도 읽히게

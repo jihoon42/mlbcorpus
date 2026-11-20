@@ -21,7 +21,7 @@
 스페인어는 기록 문장을 pbp_es 표에서 읽고, 캡션은 스페인어 문장만 쓰며, 단위에 lexlib 의 보정(ES_FIX, ES_MERGE)을
 거친다. 그래야 노드가 사전의 표현과 맞는다. 계산은 영어와 같다.
 
-2026-09-01 이후 경기는 여기서 쓰지 않는다 (모델 점검용으로 남겨 둔다).
+기준 날짜(lexlib.HOLDOUT_FROM. 기본 2026-09-01) 이후 경기는 여기서 쓰지 않는다 (모델 점검용으로 남겨 둔다).
 
 사용:  python3 analysis/lex_network.py --step seqs      (1분 안쪽)
        python3 analysis/lex_network.py --step net       (2분 안쪽)
