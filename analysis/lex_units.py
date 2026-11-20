@@ -11,6 +11,9 @@
 야구 문장에서 품사 태거가 자주 틀리는 자리를 규칙으로 바로잡는다.
   - 주어 바로 뒤 단어는 동사다 ("<P> homers", "<P> clubs" 를 명사로 읽는 오류).
   - 3인칭 단수형의 기본형은 규칙으로 구한다 (plates → plate. 태거는 plat 으로 낸다).
+  - 스페인어 기록 문장은 판정 문구 뒤에서 문장이 다시 시작한다 ("... se cambia la decisión: <P> batea ...").
+    그 자리의 이름도 주어로 보고 바로 뒤 단어를 동사로 둔다. batea 는 어느 자리에서나 동사다
+    ("<P> batea rodado batea para doble matanza" 의 둘째 batea 를 태거는 명사로 읽는다).
 
 출력: data/tables/lex/units_{lang}.sNN.jsonl.gz  한 줄 = {"s": 문장, "u": [[단위, 종류, 시작, 끝, 글에 나온 꼴], ...]}
       시작·끝은 원래 토큰 자리. 뒤 단계에서 '바로 붙어 있던 단위'를 묶을 때 쓴다.
@@ -63,12 +66,23 @@ ES_MWE = ["base por bolas", "bases por bolas", "golpeado por lanzamiento", "golp
           "fly de sacrificio", "toque de sacrificio", "jugada de selección", "error de tiro", "error de fildeo",
           "vuelta entera", "cuatro esquinas", "bases llenas", "doble matanza", "doble play", "cuadro interior",
           "línea de foul", "zona de foul", "terreno de foul", "out forzado", "regla de terreno", "robo de base",
-          "intento de robo", "bateador emergente", "corredor emergente", "sin hit ni carrera", "juego perfecto"]
+          "intento de robo", "bateador emergente", "corredor emergente", "sin hit ni carrera", "juego perfecto",
+          # 기록 문장이 쓰는 꼴 (위의 terreno de foul, error de tiro, regla de terreno 와 같은 말이다)
+          "territorio de foul", "error en tiro", "error en fildeo", "reglas de terreno"]
 ES_MWE_RX = re.compile(r"(?<!\w)(" + "|".join(re.escape(m) for m in sorted(ES_MWE, key=len, reverse=True)) + r")(?!\w)", re.I)
 ES_NOUN_LEX = {"sencillo", "doble", "triple", "jonrón", "cuadrangular", "rodado", "elevado", "línea", "roletazo", "imparable",
                "hit", "ponche", "boleto", "capítulo", "episodio", "entrada", "inning", "batazo", "vuelacercas", "bambinazo",
                "tablazo", "estacazo", "toque", "globo", "fly", "out", "doblete", "tubey", "indiscutible", "incogible",
-               "palo", "leñazo", "cañonazo", "bombazo", "jonronazo", "tablazo", "hr", "grand slam", "remolcador"}
+               "palo", "leñazo", "cañonazo", "bombazo", "jonronazo", "tablazo", "hr", "grand slam", "remolcador",
+               "elevadito", "reto"}
+# 주어 바로 뒤에 와도 명사인 말. 기록 문장에는 동사 없이 "<P> reto (...) negado", "<P> elevadito con toque para ..." 로 적은 줄이 있다.
+ES_NOUN_HARD = {"reto", "elevadito", "toque"}
+# 어느 자리에서나 동사인 꼴 → 기본형. 야구 글에서 batea 가 명사(함지)로 쓰이는 일은 없다.
+ES_VERB_LEX = {"batea": "batear"}
+# 단위로 세지 않는 조각. 스페인어 기록 문장에 원본의 흠으로 남은 것들이다 ("Null <P> pega ...", "avanza a la 3ra, on error en tiro ...").
+ES_SKIP = {"null", "on"}
+# 판정 문구의 끝. 이 말과 쌍점 뒤에 오는 이름은 새 문장의 주어다.
+ES_REVIEW_END = {"decisión", "jugada", "iniciada", "completada"}
 ES_CLITIC = {"se", "le", "les", "lo", "la", "los", "las", "me", "te", "nos", "no"}
 ES_E_VERBS = {"extiende": "extender", "pone": "poner", "rompe": "romper", "recibe": "recibir", "consigue": "conseguir",
               "sacude": "sacudir", "abre": "abrir", "añade": "añadir", "corre": "correr", "produce": "producir",
@@ -81,7 +95,8 @@ ES_E_VERBS = {"extiende": "extender", "pone": "poner", "rompe": "romper", "recib
               "vuela": "volar", "cierra": "cerrar", "empieza": "empezar", "comienza": "comenzar", "despierta": "despertar",
               "muestra": "mostrar", "encuentra": "encontrar", "cuelga": "colgar", "suelta": "soltar", "prueba": "probar",
               "vence": "vencer", "convierte": "convertir", "sirve": "servir", "repite": "repetir", "consiente": "consentir",
-              "empuja": "empujar", "ancla": "anclar", "pide": "pedir", "elige": "elegir", "sostiene": "sostener"}
+              "empuja": "empujar", "ancla": "anclar", "pide": "pedir", "elige": "elegir", "sostiene": "sostener",
+              "atrapado": "atrapar", "sorprendido": "sorprender"}  # "<P> atrapado robando ...", "<P> sorprendido fuera de base ..."
 
 
 def es_join(text: str) -> str:
@@ -155,27 +170,43 @@ def units_of(doc, lang: str) -> list[list]:
                 forced.add(k)
             elif a == 0 and t.pos_ == "VERB":
                 forced.add(k)
-    es_forced, es_refl = -1, False
-    if lang == "es" and n >= 2 and toks[0].text == p_name:
-        k = 1
-        while k < n and toks[k].lower_ in ES_CLITIC:
-            es_refl = es_refl or toks[k].lower_ == "se"
-            k += 1
-        if k < n and toks[k].is_alpha and toks[k].text.islower() and toks[k].pos_ not in ("ADP", "CCONJ", "DET", "SCONJ"):
-            es_forced = k
+    es_forced: dict[int, bool] = {}  # 동사로 고정할 자리 → 재귀형(se)인가
+    if lang == "es":
+        for a in range(n - 1):
+            if toks[a].text != p_name:
+                continue
+            # 주어 자리: 문장 첫머리, 원본의 흠인 Null 바로 뒤, 판정 문구(... la decisión:) 바로 뒤
+            if not (a == 0 or (a == 1 and toks[0].lower_ == "null")
+                    or (a >= 2 and toks[a - 1].text == ":" and toks[a - 2].lower_ in ES_REVIEW_END)):
+                continue
+            k, refl = a + 1, False
+            while k < n and toks[k].lower_ in ES_CLITIC:
+                refl = refl or toks[k].lower_ == "se"
+                k += 1
+            if (k < n and toks[k].is_alpha and toks[k].text.islower() and toks[k].pos_ not in ("ADP", "CCONJ", "DET", "SCONJ")
+                    and toks[k].lower_ not in ES_NOUN_HARD):
+                es_forced[k] = refl
     i = 0
     while i < n:
         t = toks[i]
         low = t.lower_
+        if lang == "es" and low in ES_SKIP:
+            i += 1
+            continue
         if lang == "es" and "_" in t.text:
             out.append([low.replace("_", " "), "N", i, i, low.replace("_", " ")])
             i += 1
             continue
-        if lang == "es" and low in ES_NOUN_LEX and i != es_forced:
+        if lang == "es" and low in ES_VERB_LEX and i not in es_forced:
+            out.append([ES_VERB_LEX[low], "V", i, i, low])
+            i += 1
+            continue
+        if lang == "es" and low in ES_NOUN_LEX and i not in es_forced:
             out.append([low, "M" if low == "remolcador" else "N", i, i, low])
             i += 1
             continue
-        if lang == "es" and i == es_forced:
+        if lang == "es" and i in es_forced:
+            es_refl = es_forced[i]
             lem = es_lemma_3sg(low, t.lemma_.lower())
             out.append([lem + ("se" if es_refl and lem.endswith(("ar", "er", "ir")) else ""), "V", i, i, ("se " if es_refl else "") + low])
             i += 1
