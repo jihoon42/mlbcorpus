@@ -48,15 +48,25 @@ def load_units(root=".", lang="en") -> dict:
     return out
 
 
+def load_chunks(root, name: str, cols=None) -> pd.DataFrame:
+    """조각으로 나뉜 표(name.cNN.csv.gz)를 이어 붙여 경기 번호순으로 돌려준다. 한 경기 안의 줄 순서는 그대로다.
+
+    조각은 경기 목록을 번호순으로 나눈 것이라, 원본에 경기가 늘면 같은 경기가 다른 조각으로 옮겨 가고 이어 붙인 표의
+    줄 순서가 달라진다. 줄 순서는 뒤 단계에서 동률을 가르는 데 쓰인다 (빈도가 같은 표현 가운데 어느 것이 앞에 오는가,
+    한 타석에 캡션이 둘일 때 어느 것을 쓰는가). 여기서 순서를 맞춰 두어야 기준 날짜 뒤의 경기를 더 받아도 사전이 그대로다."""
+    use = None if cols is None else list(dict.fromkeys(["game_pk", *cols]))
+    fs = sorted(glob.glob(str(lex_dir(root) / f"{name}.c*.csv.gz")))
+    df = pd.concat([pd.read_csv(f, usecols=use) for f in fs], ignore_index=True)
+    df = df.sort_values("game_pk", kind="mergesort").reset_index(drop=True)
+    return df if cols is None or "game_pk" in cols else df.drop(columns="game_pk")
+
+
 def load_caps(root=".", cols=None) -> pd.DataFrame:
-    fs = sorted(glob.glob(str(lex_dir(root) / "caps.c*.csv.gz")))
-    df = pd.concat([pd.read_csv(f, usecols=cols) for f in fs], ignore_index=True)
-    return df
+    return load_chunks(root, "caps", cols)
 
 
 def load_plays(root=".", cols=None) -> pd.DataFrame:
-    fs = sorted(glob.glob(str(lex_dir(root) / "plays.c*.csv.gz")))
-    return pd.concat([pd.read_csv(f, usecols=cols) for f in fs], ignore_index=True)
+    return load_chunks(root, "plays", cols)
 
 
 def text_units(text, units: dict) -> list[list]:
@@ -115,8 +125,7 @@ def merge_mwe(seq: list[list], pairs: set) -> list[list]:
 
 def load_pbp_es(root=".", cols=None) -> pd.DataFrame:
     """스페인어 기록 문장 표 (lex_extract.py --step pbp_es). plays 와 (game_pk, at_bat_index) 로 1:1 이다."""
-    fs = sorted(glob.glob(str(lex_dir(root) / "pbp_es.c*.csv.gz")))
-    return pd.concat([pd.read_csv(f, usecols=cols) for f in fs], ignore_index=True)
+    return load_chunks(root, "pbp_es", cols)
 
 
 # ---- 스페인어 캡션에는 영어 문장이 그대로 남은 줄이 있다. 기능어를 세어 스페인어 문장만 쓴다.
