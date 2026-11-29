@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캡션의 표현 네트워크</title>
+<link rel="icon" href="data:,">
+<!-- analysis/lex_net_html.py 가 이 틀의 자료 자리에 네트워크를 채워 넣어 페이지를 만든다. 고칠 때는 이 틀을 고치고 다시 만든다. -->
+<style>
+:root{
+  color-scheme:light;
+  --bg:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781; --rule:#e1e0d9; --line:#c3c2b7; --wash:#f3f2ee;
+  --v:#2a78d6; --n:#eb6834; --m:#1baf7a;
+  --sans:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--v);outline-offset:2px}
+header{padding:12px 18px 6px;border-bottom:1px solid var(--rule)}
+h1{font-size:1.18rem;line-height:1.3;margin:0}
+h1 small{font-weight:400;font-size:.8em;color:var(--muted);margin-left:4px}
+.lead{margin:2px 0 0;color:var(--ink2);font-size:.88rem}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-top:10px;font-size:.88rem}
+.bar label{display:flex;align-items:center;gap:7px;color:var(--ink2)}
+.bar label span{white-space:nowrap}
+.bar input[type=search],.bar select{height:32px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+.bar input[type=search]{width:190px}
+.bar select{max-width:290px}
+.bar input[type=range]{width:120px;accent-color:var(--ink)}
+.bar output{font-variant-numeric:tabular-nums;color:var(--ink);min-width:12.5em}
+.btn{height:32px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background:#fff}
+.btn:hover,.chip:hover{background:var(--wash)}
+.btn.sq{width:32px;padding:0;font-size:1.05rem;line-height:1}
+.zoom{position:absolute;top:10px;right:10px;z-index:1;display:flex;gap:5px}
+.zoom .btn{box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.row2{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px;font-size:.84rem;color:var(--ink2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:2px 10px;border:1px solid var(--rule);border-radius:999px;background:#fff}
+.chip b{font-weight:600;color:var(--muted);margin-left:5px;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-left:auto}
+.key span{white-space:nowrap}
+.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+#status{margin:8px 0 2px;min-height:1.55em;font-size:.9rem}
+#status small{color:var(--muted);font-size:.92em;margin-left:6px}
+main{flex:1;min-height:0;display:flex}
+#stage{position:relative;flex:1;min-width:0;min-height:0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-2px}
+canvas.hit{cursor:pointer}
+canvas.drag{cursor:grabbing}
+#tip{position:absolute;pointer-events:none;max-width:260px;padding:5px 9px;border-radius:7px;background:rgba(11,11,11,.92);color:#fff;font-size:.82rem;line-height:1.4;z-index:2}
+#tip b{font-weight:600}
+#tip span{color:#d9d8d2;margin-left:6px}
+aside{width:340px;flex:none;border-left:1px solid var(--rule);padding:14px 16px 24px;overflow:auto;font-size:.9rem}
+aside h2{font-size:1.3rem;line-height:1.25;margin:0}
+aside h3{font-size:.88rem;margin:16px 0 6px}
+aside h3 small{font-weight:400;color:var(--muted);margin-left:4px}
+aside p{margin:8px 0}
+aside ul{padding-left:1.1em;margin:6px 0}
+aside li{margin:4px 0}
+.hd{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{padding:1px 9px;border:1px solid var(--rule);border-radius:999px;font-size:.8rem;color:var(--ink2)}
+.pill.c{border-color:var(--c);color:var(--c)}
+.ko{font-size:1.02rem;font-weight:600}
+.nb{list-style:none;margin:0;padding:0}
+.nb li{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0;padding:3px 0;border-bottom:1px solid var(--rule)}
+.nb span{color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lk{border:0;background:none;padding:0;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.lk:hover{text-decoration-color:var(--ink)}
+.lk i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.note{color:var(--ink2);font-size:.84rem}
+@media (max-width:860px){
+  html,body{height:auto}
+  body,main{display:block}
+  #stage{height:max(340px,min(64vh,96vw))}
+  aside{width:auto;border-left:0;border-top:1px solid var(--rule)}
+  .key{margin-left:0}
+  .bar label{flex-wrap:wrap}
+  .bar output{min-width:0}
+  #status{min-height:0}
+  .bar input[type=search]{width:150px}
+  .bar select{max-width:230px}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>캡션의 표현 네트워크 <small>영어</small></h1>
+  <p class="lead" id="lead"></p>
+  <div class="bar">
+    <label><span>표현 찾기</span> <input id="q" type="search" list="names" placeholder="예: crush, walk-off" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <datalist id="names"></datalist>
+    <label><span>장면으로 보기</span> <select id="ev"></select></label>
+    <label><span>선을 긋는 기준</span> <input id="thr" type="range" min="500" max="5000" step="100" value="1500"> <output id="thrv" for="thr"></output></label>
+  </div>
+  <div class="row2">
+    <span class="chips" id="chips"></span>
+    <span class="key"><span><i style="background:var(--v)"></i>동사</span><span><i style="background:var(--n)"></i>명사</span><span><i style="background:var(--m)"></i>꾸미는 말</span><span>점의 크기는 캡션에 나온 횟수입니다</span></span>
+  </div>
+  <p id="status" aria-live="polite"></p>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="net" tabindex="0" aria-label="표현 네트워크 그림. 표현 찾기 칸에 표현을 넣으면 그 표현의 이웃이 글로 나옵니다."></canvas>
+    <div class="zoom"><button class="btn sq" id="zin" aria-label="확대">+</button><button class="btn sq" id="zout" aria-label="축소">&minus;</button><button class="btn" id="home">전체 보기</button></div>
+    <div id="tip" hidden></div>
+  </div>
+  <aside id="side"></aside>
+</main>
+<script>
+"use strict";
+const D = __DATA__;
+
+const $ = s => document.querySelector(s);
+const CLS = ["V", "N", "M"], CLS_KO = { V: "동사", N: "명사", M: "꾸미는 말" }, COL = { V: "#2a78d6", N: "#eb6834", M: "#1baf7a" };
+const ARENA_KO = { bat: "타자의 장면", field: "야수의 장면", pitch: "투수의 장면", run: "주자의 장면" };
+const INK = "#0b0b0b", BG = "#fcfcfb", FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = x => x.toLocaleString("ko-KR");
+const npmi = w => (w / 10000).toFixed(2);
+const iga = w => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? "이" : "가"); };   // 받침이 있으면 '이', 없으면 '가'
+
+/* ---------- 자료 풀기 ----------
+   표현 하나는 [이름, 품사, 묶음, 캡션에 나온 횟수, x, y, 반지름×10, 가장 자주 쓰인 사건, 그 사건의 몫×1000, 한국어 뜻, 글에 나오는 꼴,
+   장면과 묶음을 견줄 때 세는 표현인가] 이고 선 하나는 [표현, 표현, NPMI×10000, 함께 나온 횟수] 다. */
+const N = D.nodes.map((a, i) => ({ i, u: a[0], c: CLS[a[1]], g: a[2], f: a[3], x: a[4], y: a[5], r: a[6] / 10, e: a[7], s: a[8], ko: a[9] || "", fm: a[10] || [], q: a[11], nb: [] }));
+const E = D.edges, G = D.groups, EV = D.events;
+for (const [a, b, w, c] of E) { N[a].nb.push([b, w, c]); N[b].nb.push([a, w, c]); }
+for (const n of N) n.nb.sort((p, q) => q[1] - p[1] || q[2] - p[2] || p[0] - q[0]);   // 이웃은 NPMI 가 높은 순서
+const BYFREQ = [...N].sort((a, b) => b.f - a.f || a.i - b.i), ORDER = [...N].sort((a, b) => b.r - a.r || a.i - b.i);
+const strong = n => n.q === 1;   // 한 사건에 절반 이상 쓰이고 50번 이상 나온, 큰 묶음의 표현. 보고서의 표와 같은 기준이고 만들 때 정해서 넣는다
+const BINS = [[500, 1000, 0.10], [1000, 2000, 0.16], [2000, 3500, 0.24], [3500, 10001, 0.36]];   // 선은 NPMI 가 높을수록 진하게 긋는다
+
+const state = { sel: null, hover: null, filter: "", mask: null, thr: 1500 };
+const cv = $("#net"), ctx = cv.getContext("2d"), tip = $("#tip");
+let W = 0, H = 0, dpr = 1, kFit = 1, raf = 0, anim = 0;
+let view = { k: 1, x: 0, y: 0 };   // 화면의 자리 = 그림의 자리 × k + (x, y)
+const sx = n => n.x * view.k + view.x, sy = n => n.y * view.k + view.y;
+const rs = n => Math.max(1.5, n.r * Math.pow(view.k, 0.6));   // 점은 거리보다 천천히 커지고 작아진다
+const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
+
+/* ---------- 화면 맞추기와 옮기기 ---------- */
+function target(box, pad) {
+  const k = Math.min((W - 2 * pad) / (box[2] - box[0]), (H - 2 * pad) / (box[3] - box[1]));
+  return { k, x: W / 2 - k * (box[0] + box[2]) / 2, y: H / 2 - k * (box[1] + box[3]) / 2 };
+}
+function resize() {
+  const r = cv.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const first = !W, cx = first ? 0 : (W / 2 - view.x) / view.k, cy = first ? 0 : (H / 2 - view.y) / view.k;
+  W = r.width; H = r.height; dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  kFit = target(D.box, 22).k;
+  if (first) view = target(D.box, 22); else { view.x = W / 2 - cx * view.k; view.y = H / 2 - cy * view.k; }   // 크기가 바뀌어도 보던 곳이 가운데에 남는다
+  draw();
+}
+function go(t, ms = 320) {   // 화면을 부드럽게 옮긴다. 움직임을 줄이라는 설정이면 바로 옮긴다
+  cancelAnimationFrame(anim);
+  if (!ms || matchMedia("(prefers-reduced-motion: reduce)").matches) { view = t; return draw(); }
+  const a = { ...view }, t0 = performance.now();
+  const step = now => {
+    const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+    view = { k: a.k + (t.k - a.k) * e, x: a.x + (t.x - a.x) * e, y: a.y + (t.y - a.y) * e };
+    draw();
+    if (p < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+const clampK = k => Math.min(8, Math.max(kFit * 0.6, k));
+function zoomAt(px, py, f, smooth) {
+  const k = clampK(view.k * f), g = k / view.k, t = { k, x: px - (px - view.x) * g, y: py - (py - view.y) * g };
+  if (smooth) go(t, 180); else { view = t; schedule(); }
+}
+function focusOn(n) { const k = Math.max(view.k, Math.min(1, kFit * 3.4)); go({ k, x: W / 2 - n.x * k, y: H / 2 - n.y * k }); }
+const onScreen = n => { const X = sx(n), Y = sy(n); return X > 30 && X < W - 30 && Y > 30 && Y < H - 30; };
+
+/* ---------- 그리기 ---------- */
+function emphasis() {   // 강조할 표현. 고른 표현이 있으면 그 표현과 선으로 이어진 이웃, 없으면 고른 장면의 표현
+  const s = state.sel;
+  if (!s) return state.mask;
+  const m = new Uint8Array(N.length);
+  m[s.i] = 1;
+  for (const [b, w] of s.nb) if (w >= state.thr) m[b] = 1;
+  return m;
+}
+function halo(t, x, y, align) {
+  ctx.textAlign = align; ctx.lineJoin = "round"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(252,252,251,.92)";
+  ctx.strokeText(t, x, y); ctx.fillStyle = INK; ctx.fillText(t, x, y);
+}
+function draw() {
+  raf = 0;
+  if (!W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const k = view.k, ox = view.x, oy = view.y, em = emphasis(), sel = state.sel, thr = state.thr;
+
+  // 선. 같은 진하기끼리 모아 한 번에 긋는다. 묶음 사이를 잇는 선은 길어서 눈에 많이 띄므로 옅게 긋는다
+  ctx.lineWidth = 0.7;
+  for (const [lo, hi, alpha] of BINS) {
+    if (hi <= thr) continue;
+    for (const cross of [false, true]) {
+      ctx.strokeStyle = `rgba(110,108,100,${em ? 0.03 : alpha * (cross ? 0.4 : 1)})`;
+      ctx.beginPath();
+      for (let i = 0; i < E.length; i++) {
+        const e = E[i], w = e[2];
+        if (w < thr || w < lo || w >= hi) continue;
+        const p = N[e[0]], q = N[e[1]];
+        if ((p.g !== q.g) !== cross) continue;
+        ctx.moveTo(p.x * k + ox, p.y * k + oy); ctx.lineTo(q.x * k + ox, q.y * k + oy);
+      }
+      ctx.stroke();
+    }
+  }
+  if (sel) {   // 고른 표현의 선은 NPMI 가 높을수록 굵게
+    ctx.strokeStyle = "rgba(11,11,11,.5)";
+    for (const [b, w] of sel.nb) {
+      if (w < thr) continue;
+      ctx.lineWidth = 0.5 + w / 10000 * 2.6;
+      ctx.beginPath(); ctx.moveTo(sx(sel), sy(sel)); ctx.lineTo(sx(N[b]), sy(N[b])); ctx.stroke();
+    }
+  }
+
+  // 점. 큰 점부터 그려 작은 점이 가려지지 않게 하고, 강조한 점은 맨 위에 그린다
+  const dot = (n, a) => {
+    const X = n.x * k + ox, Y = n.y * k + oy, r = rs(n);
+    if (X < -r || X > W + r || Y < -r || Y > H + r) return;
+    ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(X, Y, r, 0, 6.2832); ctx.fillStyle = COL[n.c]; ctx.fill();
+    if (a === 1 && r > 2.6) { ctx.lineWidth = 1; ctx.strokeStyle = BG; ctx.stroke(); }
+  };
+  for (const n of ORDER) if (!em || !em[n.i]) dot(n, em ? 0.14 : 1);
+  if (em) for (const n of ORDER) if (em[n.i]) dot(n, 1);
+  ctx.globalAlpha = 1;
+  const ring = (n, w, c) => { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(sx(n), sy(n), rs(n) + 3, 0, 6.2832); ctx.stroke(); };
+  if (state.hover && state.hover !== sel) ring(state.hover, 1.5, "rgba(11,11,11,.45)");
+  if (sel) ring(sel, 2, INK);
+
+  // 이름. 중요한 것부터 놓고, 먼저 놓인 이름과 겹치면 건너뛴다. 화면을 칸으로 나눠 겹침을 찾는다
+  const grid = new Map(), cell = 56;
+  const cells = (x0, y0, x1, y1, fn) => {
+    for (let cx = Math.floor(x0 / cell); cx <= Math.floor(x1 / cell); cx++)
+      for (let cy = Math.floor(y0 / cell); cy <= Math.floor(y1 / cell); cy++) if (fn(cx + "," + cy)) return true;
+    return false;
+  };
+  const taken = (x0, y0, x1, y1) => cells(x0, y0, x1, y1, key => { const L = grid.get(key); return !!L && L.some(b => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]); });
+  const take = (x0, y0, x1, y1) => { cells(x0, y0, x1, y1, key => { if (!grid.has(key)) grid.set(key, []); grid.get(key).push([x0, y0, x1, y1]); return false; }); };
+  ctx.textBaseline = "middle";
+  ctx.font = `700 ${W < 520 ? 12 : 14}px ${FONT}`;
+  for (const g of G) {   // 묶음의 이름. 자리가 좁으면 표현의 수를 빼고 이름만 적는다
+    const X = g.tx * k + ox, Y = g.ty * k + oy;
+    if (Y < -12 || Y > H + 12) continue;
+    for (const t of [`${g.name} · 표현 ${g.n}개`, g.name]) {
+      const w = ctx.measureText(t).width;
+      if (t !== g.name && (X - w / 2 < 2 || X + w / 2 > W - 2 || taken(X - w / 2 - 6, Y - 11, X + w / 2 + 6, Y + 11))) continue;
+      if (X < -w || X > W + w || taken(X - w / 2 - 6, Y - 11, X + w / 2 + 6, Y + 11)) break;
+      halo(t, X, Y, "center"); take(X - w / 2 - 6, Y - 11, X + w / 2 + 6, Y + 11);
+      break;
+    }
+  }
+  ctx.font = "12px " + FONT;
+  const list = sel ? [sel, ...sel.nb.filter(x => x[1] >= thr).map(x => N[x[0]])] : BYFREQ, h = 15;
+  for (const n of list) {
+    if (em ? !em[n.i] : rs(n) < 4.2) continue;   // 멀리서 볼 때는 큰 점에만 이름을 단다
+    const X = sx(n), Y = sy(n), r = rs(n) + (n === sel ? 4 : 0);   // 고른 표현은 테두리만큼 이름을 띄운다
+    if (X < -80 || X > W + 80 || Y < -20 || Y > H + 20) continue;
+    const w = n.w || (n.w = ctx.measureText(n.u).width);
+    const spots = [[X + r + 3, Y - h / 2, "left", X + r + 3], [X - r - 3 - w, Y - h / 2, "right", X - r - 3], [X - w / 2, Y - r - h - 1, "center", X], [X - w / 2, Y + r + 1, "center", X]];
+    for (const [x0, y0, al, tx] of spots) {
+      if (taken(x0 - 2, y0, x0 + w + 2, y0 + h)) continue;
+      take(x0 - 2, y0, x0 + w + 2, y0 + h);
+      if (n === sel) ctx.font = "700 13px " + FONT;
+      halo(n.u, tx, y0 + h / 2, al);
+      if (n === sel) ctx.font = "12px " + FONT;
+      break;
+    }
+  }
+}
+
+/* ---------- 오른쪽 칸 ---------- */
+function guide() {
+  const m = D.meta, big = G.filter(g => !g.rest), share = Math.round(big.reduce((s, g) => s + g.n, 0) / m.nodes * 100);
+  return `<h3 style="margin-top:0">읽는 법</h3>
+    <p>점 하나가 표현 하나입니다. 같은 캡션에 우연보다 자주 함께 나온 표현끼리 선으로 이었습니다(${m.min_count}번 이상 함께 나오고 NPMI가 ${m.min_npmi.toFixed(2)} 이상인 쌍).</p>
+    <p>표현 ${num(m.nodes)}개, 선 ${num(m.edges)}개입니다. Louvain으로 찾은 묶음은 ${m.communities}개이고, 큰 묶음 ${big.length}개에 표현의 ${share}%가 들어 있습니다(modularity ${m.modularity.toFixed(2)}).</p>
+    <p>자리는 묶음별로 모아 놓은 것입니다. 묶음 안에서는 함께 자주 나오는 표현이 가까이 놓입니다. 선은 NPMI가 높을수록 진하게, 묶음 사이를 잇는 선은 옅게 그었습니다. 묶음의 이름은 그 안에 든 표현을 보고 붙였습니다.</p>
+    <h3>움직이는 법</h3>
+    <ul><li>끌면 화면이 움직이고, 휠이나 두 손가락으로 확대합니다.</li>
+    <li>점을 누르면 그 표현과 같이 쓰이는 말이 여기에 나옵니다.</li>
+    <li>'장면으로 보기'에서 장면을 고르면 그 장면에 주로 쓰이는 표현이 어느 묶음에 있는지 볼 수 있습니다.</li>
+    <li>'선을 긋는 기준'을 올리면 더 강하게 이어진 쌍만 남습니다.</li></ul>
+    <p class="note">MLB.com 하이라이트 캡션(제목 ${num(m.capt)}개, 설명 ${num(m.capd)}개)에서 뽑았습니다. ${esc(m.holdout)} 이전 경기만 썼습니다.</p>`;
+}
+function side() {
+  const el = $("#side"), n = state.sel;
+  if (!n) { el.innerHTML = guide(); return; }
+  const drawn = n.nb.filter(x => x[1] >= state.thr).length, twins = N.filter(m => m !== n && m.u === n.u);
+  const by = G.map((g, gi) => [n.nb.filter(x => N[x[0]].g === gi).length, g.name]).filter(x => x[0]).sort((a, b) => b[0] - a[0]);
+  const ev = n.e >= 0 ? ` 이 말이 쓰인 장면은 ${esc(iga(EV[n.e].ko))} 가장 많았습니다(${Math.round(n.s / 10)}%).` : "";
+  el.innerHTML = `<div class="hd"><h2 lang="en">${esc(n.u)}</h2><button class="btn" data-clear="1">닫기</button></div>
+    <p class="pills"><span class="pill c" style="--c:${COL[n.c]}">${CLS_KO[n.c]}</span><span class="pill">${esc(G[n.g].name)} 묶음</span></p>
+    ${n.ko ? `<p class="ko">${esc(n.ko)}</p>` : ""}
+    <p>캡션에 ${num(n.f)}번 나왔습니다.${ev}</p>
+    ${twins.length ? `<p class="note">이름이 같은 다른 표현: ${twins.map(m => `<button class="lk" data-go="${m.i}" lang="en">${esc(m.u)} (${CLS_KO[m.c]})</button>`).join(", ")}</p>` : ""}
+    <h3>같이 쓰이는 말<small>NPMI가 높은 순서로 ${Math.min(15, n.nb.length)}개</small></h3>
+    <ol class="nb">${n.nb.slice(0, 15).map(([b, w, c]) => `<li><button class="lk" data-go="${b}" lang="en"><i style="background:${COL[N[b].c]}"></i>${esc(N[b].u)}</button><span>${npmi(w)} · 함께 ${num(c)}번</span></li>`).join("")}</ol>
+    <p class="note">이어진 표현은 모두 ${num(n.nb.length)}개입니다. 묶음별로는 ${by.map(([c, nm]) => `${esc(nm)} ${num(c)}개`).join(", ")}입니다. 그림에는 지금 기준(NPMI ${npmi(state.thr)} 이상)에 드는 ${num(drawn)}개를 선으로 이었습니다.</p>`;
+}
+function say(t, small) { $("#status").innerHTML = t ? esc(t) + (small ? `<small>${esc(small)}</small>` : "") : ""; }
+
+/* ---------- 고르기, 찾기, 장면 ---------- */
+function select(n, center) {
+  state.sel = n || null;
+  $("#q").value = n ? n.u : "";   // 찾기 칸에는 늘 지금 고른 표현이 적혀 있다
+  side(); setHash();
+  if (n && center && (!onScreen(n) || view.k < kFit * 1.6)) focusOn(n); else schedule();
+}
+function setHash() {   // 고른 표현을 주소에 적어 둔다. 그 주소로 열면 같은 표현이 골라진 채로 열린다
+  const n = state.sel;
+  try { history.replaceState(null, "", n ? "#" + encodeURIComponent(n.u) + (N.some(m => m !== n && m.u === n.u) ? ":" + n.c : "") : location.pathname + location.search); } catch (e) { /* 주소를 못 바꿔도 그림은 그대로 쓴다 */ }
+}
+const byUnit = new Map(), byForm = new Map();
+for (const n of BYFREQ) {   // 자주 나오는 표현이 앞에 온다
+  const put = (m, t) => { t = t.toLowerCase(); if (!m.has(t)) m.set(t, []); m.get(t).push(n); };
+  put(byUnit, n.u); n.fm.forEach(t => put(byForm, t));
+}
+function find(t) {
+  t = t.trim().toLowerCase();
+  if (!t) return null;
+  const hit = byUnit.get(t) || byForm.get(t);
+  return hit ? hit[0] : BYFREQ.find(n => n.u.toLowerCase().startsWith(t)) || BYFREQ.find(n => n.u.toLowerCase().includes(t)) || null;
+}
+function fromHash() {
+  let h = "";
+  try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { return; }
+  if (!h) return;
+  const m = h.match(/^(.*):([VNM])$/), n = (m && N.find(x => x.u === m[1] && x.c === m[2])) || find(m ? m[1] : h);
+  if (n) select(n, true);
+}
+function runSearch() {
+  const q = $("#q"), t = q.value.trim();
+  if (!t) return;
+  const n = find(t);
+  if (!n) return say(`"${t}" 표현은 이 네트워크에 없습니다.`, `다른 표현과 ${D.meta.min_count}번 이상 함께 나온 표현 ${num(N.length)}개만 들어 있습니다.`);
+  if (state.filter) { $("#ev").value = ""; state.filter = ""; state.mask = null; }
+  say("");
+  select(n, true);
+}
+function setFilter(v) {
+  state.filter = v; state.mask = null;
+  if (!v) { say(""); return schedule(); }
+  const [kind, key] = v.split(":"), per = G.map(() => 0), m = new Uint8Array(N.length);
+  let tot = 0;
+  for (const n of N) if (strong(n) && (kind === "a" ? EV[n.e].arena === key : EV[n.e].key === key)) { m[n.i] = 1; per[n.g]++; tot++; }
+  state.mask = m;
+  const what = kind === "a" ? ARENA_KO[key] : EV.find(e => e.key === key).ko + " 장면";
+  const parts = per.map((c, gi) => [c, G[gi].name]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).map(([c, nm]) => `${nm} ${num(c)}개(${Math.round(c / tot * 100)}%)`);
+  say(`${what}에 주로 쓰이는 표현은 ${num(tot)}개입니다. 묶음별로는 ${parts.join(", ")}입니다.`, `한 사건에 절반 이상 쓰이고 캡션에 50번 이상 나온 표현만 셌습니다(큰 묶음의 ${num(D.meta.strong)}개).`);
+  if (state.sel) select(null); else schedule();
+}
+function setThr(v) {
+  state.thr = v;
+  let c = 0;
+  for (const e of E) if (e[2] >= v) c++;
+  $("#thrv").textContent = `NPMI ${npmi(v)} 이상 · 선 ${num(c)}개`;
+  if (state.sel) side();
+  schedule();
+}
+
+/* ---------- 마우스와 손가락 ---------- */
+function pick(px, py) {   // 그 자리의 표현. 겹쳐 있으면 강조한 표현, 그다음은 가운데가 가까운 표현
+  const em = emphasis();
+  let best = null, bs = Infinity;
+  for (const n of N) {
+    const dx = sx(n) - px, dy = sy(n) - py, r = Math.max(rs(n) + 2, 7), d = dx * dx + dy * dy;
+    if (d > r * r) continue;
+    const s = d / (r * r) + (em && !em[n.i] ? 1 : 0);
+    if (s < bs) { bs = s; best = n; }
+  }
+  return best;
+}
+function hideTip() { tip.hidden = true; if (state.hover) { state.hover = null; schedule(); } cv.classList.remove("hit"); }
+function hoverAt(x, y) {
+  const n = pick(x, y);
+  cv.classList.toggle("hit", !!n);
+  if (n !== state.hover) { state.hover = n; schedule(); }
+  if (!n) { tip.hidden = true; return; }
+  tip.innerHTML = `<b lang="en">${esc(n.u)}</b><span>${CLS_KO[n.c]}</span>${n.ko ? "<br>" + esc(n.ko) : ""}`;
+  tip.hidden = false;
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.min(W - tw - 6, Math.max(6, x + 14)) + "px";
+  tip.style.top = (y + 18 + th > H ? y - th - 10 : y + 18) + "px";
+}
+const ptr = new Map();
+let moved = 0, pinch = null;
+const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener("pointerdown", e => {
+  const [x, y] = at(e);
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* 잡지 못해도 끌기는 된다 */ }
+  ptr.set(e.pointerId, { x, y });
+  moved = ptr.size === 1 ? 0 : 99; pinch = null;
+  cancelAnimationFrame(anim); hideTip();
+});
+cv.addEventListener("pointermove", e => {
+  const [x, y] = at(e), p = ptr.get(e.pointerId);
+  if (!p) { if (e.pointerType === "mouse") hoverAt(x, y); return; }
+  if (ptr.size === 1) {   // 한 손가락이나 마우스로 끌면 화면이 따라온다
+    view.x += x - p.x; view.y += y - p.y; moved += Math.abs(x - p.x) + Math.abs(y - p.y);
+    p.x = x; p.y = y;
+    if (moved > 4) cv.classList.add("drag");
+    return schedule();
+  }
+  p.x = x; p.y = y;   // 두 손가락은 벌린 만큼 확대하고 가운데가 움직인 만큼 옮긴다
+  const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+  if (pinch) { view.x += cx - pinch.cx; view.y += cy - pinch.cy; zoomAt(cx, cy, d / pinch.d); }
+  pinch = { d, cx, cy };
+});
+function release(e) {
+  const p = ptr.get(e.pointerId);
+  if (!p) return;
+  ptr.delete(e.pointerId); pinch = null; cv.classList.remove("drag");
+  if (e.type === "pointerup" && !ptr.size && moved <= 4) select(pick(p.x, p.y), false);   // 끌지 않고 뗐으면 누른 것이다. 빈 곳을 누르면 고른 것이 풀린다
+}
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+cv.addEventListener("pointerleave", e => { if (!ptr.size) hideTip(); });
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  const [x, y] = at(e), d = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+  zoomAt(x, y, Math.exp(-d * (e.ctrlKey ? 0.012 : 0.0018)));   // 트랙패드에서 두 손가락을 벌리면 ctrlKey 가 켜진 wheel 이 온다
+}, { passive: false });
+cv.addEventListener("keydown", e => {
+  const s = 70;
+  if (e.key === "ArrowLeft") view.x += s; else if (e.key === "ArrowRight") view.x -= s;
+  else if (e.key === "ArrowUp") view.y += s; else if (e.key === "ArrowDown") view.y -= s;
+  else if (e.key === "+" || e.key === "=") return zoomAt(W / 2, H / 2, 1.3, true);
+  else if (e.key === "-") return zoomAt(W / 2, H / 2, 1 / 1.3, true);
+  else return;
+  e.preventDefault(); schedule();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && state.sel) select(null); });
+
+/* ---------- 위쪽 줄 ---------- */
+$("#lead").textContent = `MLB.com 하이라이트 캡션에서 표현 ${num(D.meta.nodes)}개가 서로 얼마나 함께 쓰이는지 그린 것입니다.`;
+$("#names").innerHTML = [...byUnit.keys()].sort().map(t => `<option value="${esc(byUnit.get(t)[0].u)}">`).join("");
+$("#ev").innerHTML = `<option value="">모든 표현</option><optgroup label="누구의 장면인가">${Object.keys(ARENA_KO).map(a => {
+  const es = EV.filter(e => e.arena === a && e.n);
+  return es.length ? `<option value="a:${a}">${ARENA_KO[a]} (${es.slice(0, 3).map(e => esc(e.ko)).join(", ")}${es.length > 3 ? " 등" : ""})</option>` : "";
+}).join("")}</optgroup><optgroup label="사건 종류">${EV.filter(e => e.n).map(e => `<option value="e:${esc(e.key)}">${esc(e.ko)} (표현 ${e.n}개)</option>`).join("")}</optgroup>`;
+$("#chips").innerHTML = G.map((g, i) => `<button class="chip" data-g="${i}" title="이 묶음으로 가기">${esc(g.name)}<b>${num(g.n)}</b></button>`).join("");
+$("#chips").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if (b) go(target(G[+b.dataset.g].box, 30)); });
+$("#q").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } });
+$("#q").addEventListener("input", e => { if (e.inputType === "insertReplacementText" || e.inputType === undefined) runSearch(); });   // 목록에서 고르면 바로 간다
+$("#ev").addEventListener("change", e => setFilter(e.target.value));
+$("#thr").addEventListener("input", e => setThr(+e.target.value));
+$("#zin").addEventListener("click", () => zoomAt(W / 2, H / 2, 1.4, true));
+$("#zout").addEventListener("click", () => zoomAt(W / 2, H / 2, 1 / 1.4, true));
+$("#home").addEventListener("click", () => go(target(D.box, 22)));
+$("#side").addEventListener("click", e => {
+  const b = e.target.closest("[data-go],[data-clear]");
+  if (!b) return;
+  if (b.dataset.clear) return select(null);
+  select(N[+b.dataset.go], true);
+});
+window.addEventListener("hashchange", fromHash);
+
+window.lexnet = { N, G, state, select, find, at: n => [sx(n), sy(n)], view: () => view };   // 시험할 때와 개발자 도구에서 쓰려고 밖에 내놓는다
+
+setThr(+$("#thr").value);
+side();
+new ResizeObserver(resize).observe($("#stage"));
+resize();
+fromHash();
+</script>
+</body>
+</html>
