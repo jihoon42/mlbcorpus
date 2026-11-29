@@ -257,7 +257,9 @@
 | `lex_bilingual.py` | 영어·스페인어 캡션 대응, 시즌별 변화 | 30초 |
 | `lex_lexicon.py` | 표현 사전(`web/lexicon.json`, `web/lexicon.js`)과 점검(`lexicon_eval.json`) | 50초 |
 | `lex_relations.py` | 선수 사이의 관계(`web/relations.js`)와 건수(`rel_eval.json`) | 20초 |
-| `lex_figs.py` | 그림 7장 (`docs/figs/lexnet/`). `lex_build.py --figs`를 줬을 때만 돈다 | 20초 |
+| `lex_figs.py` | 그림 8장 (`docs/figs/lexnet/`). `lex_build.py --figs`를 줬을 때만 돈다. `LEX_FIG_OUT=폴더`를 주면 그 폴더에 그린다 | 20초 |
+| `lex_q1_robust.py` | 묶음과 사건 분류의 일치도(3.2절)를 seed와 묶는 방법을 바꿔 가며 다시 잰다 (`q1_robust.json`). `lex_build.py`가 돌리지 않는다 | 20초 |
+| `lex_net_html.py` | 캡션 표현 네트워크를 브라우저에서 움직여 보는 페이지 (`docs/figs/lexnet/net_cap_en.html`). 페이지의 틀은 `lex_net_page.html`이다. `LEX_FIG_OUT=폴더`를 주면 그 폴더에 쓴다. `lex_build.py`가 돌리지 않는다 | 8초 |
 | `lex_gloss_ko.tsv` | 한국어 뜻. 손으로 단 것이고 여기에 줄을 더하면 사전에 들어간다 | |
 | `lexlib.py` | 위 스크립트가 같이 쓰는 함수, 스페인어 단위의 보정(`ES_FIX`, `ES_MERGE`, `DROP`), 기준 날짜 | |
 
@@ -296,6 +298,7 @@ uv run --group analysis python analysis/lex_build.py
 - `mwe_{en,es}.json`: 한 단위로 묶은 두 단어 표현
 - `lead_es.csv`, `obj_es.csv`, `specific_vocab.csv`, `diversity_season.csv`, `align_lead.csv`, `align_units.csv`: 영어·스페인어 캡션의 대응
 - `official_compare.json`: 두 언어의 기록 문장을 견준 숫자 (문장과 표현의 수, 머리 표현의 유효 가짓수, 문장 틀, 네트워크)
+- `q1_robust.json`: 3.2절의 일치도를 seed 50개로 다시 잰 것과, 사건을 넷으로 묶는 모든 방법과 견준 것 (`lex_q1_robust.py`)
 - `net_{en,es}.json`, `bilingual.json`: 요약 수치
 - `lexicon_eval.json`: 사전을 처음 보는 경기로 점검한 수치, 스페인어 묶음에 이름을 붙인 표
 - `rel_rows.csv.gz`, `rel_eval.json`: 관계 캡션 한 건당 한 줄(문장 없음)과 건수
