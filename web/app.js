@@ -358,9 +358,13 @@ function prepStart() {
   state.prep = { lang: l, list: [...mine.slice(0, 6), ...away.slice(0, 3), ...fresh].slice(0, 10), i: 0, shown: false, res: [] };
   state.prep.list.forEach(x => seen.add(x.key));
 }
+function nameOf(l, u) {   // 카드에 적는 이름. 묶인 스페인어 표현은 기본형을 이은 이름(primero base)이 글에 없는 꼴일 때가 있다. 그럴 때는 글에 가장 자주 나온 꼴(primera base)을 쓴다
+  if (l !== "es" || u.c === "V" || !u.u.includes(" ") || !u.fm.length) return u.u;
+  return u.fm.some(f => f.toLowerCase() === u.u.toLowerCase()) ? u.u : u.fm[0];
+}
 function baseLine(l, u) {   // 기본형과 꼴. 스페인어 동사에는 입문자용 풀이를 한 줄 붙인다
   if (u.c !== "V" && u.fm.length < 2) return "";
-  let s = `기본형 ${esc(u.u)}${u.fm.length ? `, 글에 나오는 꼴 ${u.fm.map(esc).join(", ")}` : ""}.`;
+  let s = `기본형 ${esc(nameOf(l, u))}${u.fm.length ? `, 글에 나오는 꼴 ${u.fm.map(esc).join(", ")}` : ""}.`;
   if (l === "es" && u.c === "V") s += u.u.endsWith("se") ? " se가 붙으면 주어 자신에게 일어나는 일입니다 (se poncha: 삼진을 당하다)." : " -a나 -e로 끝나면 '그가 ~한다', -ó는 '~했다', -ndo는 '~하면서'입니다.";
   return `<p class="base">${s}</p>`;
 }
@@ -678,11 +682,11 @@ function showCard(id, sheet = true) {
     ? `<h3>말의 자리</h3><div class="cross"><div class="up rowc">${alt.slice(0, 3).join("")}</div><div class="lf col">${co.slice(0, 3).join("")}</div>${cw}<div class="rt col">${co.slice(3, 6).join("")}</div><div class="dn rowc">${alt.slice(3, 6).join("")}</div></div>
       <p class="axl"><span>세로: 같은 장면에 바꿔 쓸 말</span><span>가로: 한 문장에 같이 쓰는 말</span></p>`
     : `<h3>말의 자리</h3><div class="cross flat"><div class="lf col">${co.slice(0, 3).join("")}</div>${cw}<div class="rt col">${co.slice(3, 6).join("")}</div></div>
-      <p class="axl"><span>가로: 한 문장에 같이 쓰는 말${l === "es" ? ". 바꿔 쓸 말은 스페인어 기록 문장 분석을 마치면 채워집니다" : ""}</span></p>`;
+      <p class="axl"><span>가로: 한 문장에 같이 쓰는 말</span></p>`;
   const xs = !state.both ? "" : [...(u.x || [])].sort((a, b) => b[1] - a[1]).map(([k, p]) => chip(o, k, `<small>${Math.round(p * 100)}%</small>`)).join("");
   el.classList.remove("idle");
   el.classList.toggle("show", sheet || el.classList.contains("show"));
-  el.innerHTML = `<button class="close" data-close="1">닫기</button><h2 lang="${l}">${esc(u.u)}</h2>
+  el.innerHTML = `<button class="close" data-close="1">닫기</button><h2 lang="${l}">${esc(nameOf(l, u))}</h2>
     <div class="tagline"><span class="pill l">${LANG[l]}</span><span class="pill">${CLS[u.c] || ""}</span>${u.g ? `<span>${esc(LEX.groups[u.g] || "")}</span>` : ""}<span class="pill ${st}">${st === "known" ? "아는 말" : st === "study" ? "공부할 말" : "아직 안 본 말"}</span></div>
     <p class="ko">${u.ko ? esc(fullKo(u.ko)) : `<span class="empty">${esc(hint(u))}</span>`}</p>
     ${baseLine(l, u)}
