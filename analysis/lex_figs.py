@@ -5,8 +5,14 @@
   fig2_bipartite.png    사건–머리 동사 이분 네트워크 (기록 문장 대 캡션)
   fig3_communities.png  캡션 공출현 네트워크와 네 묶음
   fig4_nuance.png       같은 홈런·안타라도 동사에 따라 타구가 다른가
+  fig5_seasons.png      시즌별로 머리 동사가 몇 가지나 쓰이는가 (영어, 스페인어)
+  fig6_en_es.png        영어는 동사를, 스페인어는 명사를 바꿔 쓴다 (캡션)
+  fig7_en_es_verbs.png  영어의 홈런 동사가 스페인어에서 어디로 가는가 (캡션)
+  fig8_en_es_official.png  영어는 동사로, 스페인어는 명사로 가른다 (기록 문장)
 
 사용:  python3 analysis/lex_figs.py            (한글 글꼴: NanumGothic, 없으면 AppleGothic 등)
+       python3 analysis/lex_figs.py 3 8        (고른 그림만)
+       LEX_FIG_OUT=docs/talk-1130 python3 analysis/lex_figs.py   (다른 폴더에 그린다. 이미 낸 그림과 견줄 때)
 """
 from __future__ import annotations
 
@@ -26,7 +32,7 @@ from matplotlib import font_manager
 
 ROOT = Path(__file__).resolve().parents[1]
 LEX = ROOT / "data" / "tables" / "lex"
-OUT = ROOT / "docs" / "figs" / "lexnet"
+OUT = Path(os.environ["LEX_FIG_OUT"]).resolve() if os.environ.get("LEX_FIG_OUT") else ROOT / "docs" / "figs" / "lexnet"
 
 SURFACE, INK, INK2, MUTED, GRID, AXIS = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
 C1, C2, C3 = "#2a78d6", "#eb6834", "#1baf7a"  # 범주색 1~3번 (세 개까지는 산점도에서도 구분 검사를 통과한다)
@@ -103,9 +109,9 @@ def fig1(lead):
     ax.tick_params(axis="y", length=0)
     ax.set_xlabel("머리 표현의 유효 가짓수 (로그 눈금)")
     ax.legend(loc="lower right", frameon=False, fontsize=10.5, handletextpad=0.3)
-    titled(fig, "한 사건을 가리키는 표현은 몇 가지인가",
-           "문장의 머리 표현(첫 동사, 제목은 머리 명사)이 사건별로 몇 가지나 쓰이는지. 유효 가짓수 = exp(엔트로피).\n"
-           "2019년~2026년 8월, 기록 문장 135만 타석과 타석에 붙은 캡션 18만 건.", dy=0.05)
+    titled(fig, "한 사건을 가리키는 표현은 몇 가지일까요",
+           "문장의 머리 표현(첫 동사, 제목은 머리 명사)이 사건별로 몇 가지나 쓰이는지 세었습니다. 유효 가짓수 = exp(엔트로피).\n"
+           "2019년~2026년 8월, 기록 문장 135만 타석과 타석에 붙은 캡션 18만 건입니다.", dy=0.05)
     fig.savefig(OUT / "fig1_signifiers.png", dpi=170)
     plt.close(fig)
     return piv
@@ -160,9 +166,9 @@ def fig2(lead):
     ax.set_xlim(-0.75, 2.75)
     ax.set_ylim(-1.0, H + 1.0)
     ax.axis("off")
-    titled(fig, "같은 사건, 다른 말: 기록 문장은 한두 가지, 캡션은 수십 가지",
-           "선 굵기와 숫자는 그 사건의 문장 가운데 그 동사로 시작하는 비율 (동사가 여러 사건에 걸치면 가장 큰 비율). "
-           "캡션 쪽은 상위 8개만 그렸다.", dy=0.04)
+    titled(fig, "같은 사건을 기록 문장은 한두 가지 말로, 캡션은 수십 가지 말로 적습니다",
+           "선 굵기와 숫자는 그 사건의 문장 가운데 그 동사로 시작하는 비율입니다 (동사가 여러 사건에 걸치면 가장 큰 비율). "
+           "캡션 쪽은 상위 8개만 그렸습니다.", dy=0.04)
     fig.savefig(OUT / "fig2_bipartite.png", dpi=170)
     plt.close(fig)
 
@@ -224,7 +230,9 @@ def fig3(nodes, summary):
         sub = nd[nd.comm_cap == c].sort_values("f", ascending=False).head(70)
         keys = set(sub.key)
         H = nx.Graph()
-        H.add_nodes_from(keys)
+        # 노드를 넣는 순서를 고정한다. set 을 그대로 넣으면 문자열 해시에 따라 순서가 실행마다 달라지고,
+        # spring_layout 은 seed 가 같아도 그 순서에 따라 다른 배치를 낸다 (lex_network.graph_stats 와 같은 까닭).
+        H.add_nodes_from(sorted(keys))
         for a_, b_, cnt, sc in edges.itertuples(index=False):
             if a_ in keys and b_ in keys and sc >= 0.10:
                 H.add_edge(a_, b_, weight=sc)
@@ -269,11 +277,25 @@ def fig3(nodes, summary):
         h.set_sizes([70])
     st = summary["cooc_cap"]
     q = summary["q1"]
-    titled(fig, "캡션의 표현은 사건 종류가 아니라 '누구의 장면인가'로 묶인다",
-           f"캡션 공출현 네트워크에서 찾은 커뮤니티 (표현 {st['giant_nodes']}개, 엣지 {st['giant_edges']:,}개, 모듈성 {st['modularity']:.2f}). "
-           f"큰 묶음 넷을 떼어 놓고 묶음마다 빈도 상위 70개를 그렸다.\n점은 표현(크기는 빈도), 선은 같은 문장에 우연보다 자주 함께 나온 사이. "
-           f"기록원의 사건 분류와의 일치도는 NMI {q['nmi_event']:.2f}, 주인공(타자·야수·투수)으로 나누면 {q['nmi_arena']:.2f}.",
-           y=0.988, dy=0.027)
+    # 묶음의 내용을 숫자로 적는다. 안타와 홈런의 표현이 타격 묶음에 든 비율, 범타의 표현이 수비 묶음과 투구 묶음에 든 비율
+    te = {e: {int(c): n for c, n in row.items()} for e, row in q["table_event"].items()}
+    hits = {c: sum(te.get(e, {}).get(c, 0) for e in ("single", "double", "triple", "home_run")) for c in big}
+    fo = te.get("field_out", {})
+    hit_bat = hits[by_name["타격·득점"]] / max(1, sum(hits.values()))
+    fo_field = fo.get(by_name["수비"], 0) / max(1, sum(fo.values()))
+    fo_pitch = fo.get(by_name["투구·마무리"], 0) / max(1, sum(fo.values()))
+    sub3 = f"사건 분류와의 일치도는 NMI {q['nmi_event']:.2f}, 사건을 주인공(타자·야수·투수)으로 묶으면 {q['nmi_arena']:.2f}입니다."
+    rb = LEX / "q1_robust.json"
+    if rb.exists():  # lex_q1_robust.py 를 돌렸으면 seed 를 바꿔 본 결과를 덧붙인다
+        r = json.loads(rb.read_text(encoding="utf-8"))
+        rs = r["summary"]
+        if rs["nmi_gap"]["runs_arena_higher"] == r["seeds"]:
+            sub3 += f" 무작위 출발점(seed)을 바꿔 {r['seeds']}번 돌려도 매번 주인공 쪽이 높았습니다 (평균 {rs['nmi_event']['mean']:.2f} 대 {rs['nmi_arena']['mean']:.2f})."
+    titled(fig, "캡션의 표현은 사건 종류보다 '누구의 장면인가'에 가깝게 묶이는 것으로 보입니다",
+           f"캡션 공출현 네트워크의 커뮤니티입니다 (표현 {st['giant_nodes']}개, 엣지 {st['giant_edges']:,}개, 모듈성 {st['modularity']:.2f}). "
+           f"큰 묶음 넷에서 빈도 상위 70개씩 그렸습니다.\n점은 표현(크기는 빈도), 선은 같은 문장에 우연보다 자주 함께 나온 사이입니다. "
+           f"안타와 홈런의 표현은 {hit_bat:.0%}가 타격 묶음 하나에 모이고, 범타의 표현은 수비 묶음({fo_field:.0%})과 투구 묶음({fo_pitch:.0%})으로 갈립니다.\n"
+           + sub3, y=0.988, dy=0.027)
     fig.savefig(OUT / "fig3_communities.png", dpi=150)
     plt.close(fig)
     return names, n_lab
@@ -307,20 +329,20 @@ def fig4(nu):
         if len(r):
             a1.annotate(f"발사각 평균 {r.angle.iloc[0]:.0f}°", (r.dist.iloc[0] + r.ci.iloc[0], ys[list(hr.v).index(v)]),
                         xytext=(8, 0), textcoords="offset points", va="center", fontsize=9.5, color=INK2)
-    a1.set_title("홈런: 동사에 따라 비거리가 다르다", pad=10)
+    a1.set_title("홈런: 동사에 따라 비거리가 달랐습니다", pad=10)
     a2.plot(sg.speed, sg.angle, "o", ms=9, color=C1, mec=SURFACE, mew=2, zorder=3)
     a2.axhline(0, color=AXIS, lw=1, zorder=1)
     a2.grid(color=GRID, lw=1)
     a2.set_axisbelow(True)
     a2.set_xlabel("평균 타구 속도 (mph)")
     a2.set_ylabel("평균 발사각 (도)")
-    a2.set_title("단타: 동사가 타구의 모양을 말해 준다", pad=10)
+    a2.set_title("단타: 동사에 따라 타구의 모양이 달랐습니다", pad=10)
     sg = sg.assign(far=(np.abs(sg.speed - sg.speed.median()) / sg.speed.std() + np.abs(sg.angle - sg.angle.median()) / sg.angle.std()))
     items = [(r.v, (r.speed, r.angle)) for r in sg.sort_values("far", ascending=False).itertuples()]
     place_labels(fig, a2, items, fontsize=10.5, offsets=((9, 6), (9, -7), (-9, 6), (-9, -7), (0, 12), (0, -13), (14, 0), (-14, 0)))
-    titled(fig, "낱말의 뜻은 쓰임: 같은 홈런·안타라도 동사에 따라 실제 타구가 다르다",
-           "캡션 설명의 머리 동사별로 그 타석의 Statcast 수치를 평균했다. 왼쪽 막대는 95% 신뢰구간 (동사당 200타석 이상), "
-           "오른쪽은 동사당 120타석 이상.\n점수 상황을 말하는 동사(give, tie, extend 등)는 뺐다.", dy=0.042)
+    titled(fig, "낱말의 뜻과 쓰임: 같은 홈런·안타라도 동사에 따라 실제 타구가 달랐습니다",
+           "캡션 설명의 머리 동사별로 그 타석의 Statcast 수치를 평균했습니다. 왼쪽 막대는 95% 신뢰구간이고(동사당 200타석 이상), "
+           "오른쪽은 동사당 120타석 이상입니다.\n점수 상황을 말하는 동사(give, tie, extend 등)는 뺐습니다.", dy=0.042)
     fig.savefig(OUT / "fig4_nuance.png", dpi=160)
     plt.close(fig)
     return hr[["v", "n_dist", "dist", "ci", "speed", "angle"]], sg[["v", "n", "speed", "angle"]]
@@ -348,9 +370,9 @@ def fig5(div):
         ax.set_title(name, fontsize=13, pad=8)
     axes[0].set_ylabel("머리 동사의 유효 가짓수")
     axes[0].legend(loc="lower left", frameon=False, fontsize=10.5)
-    titled(fig, "홈런 캡션의 동사는 7년 사이 절반으로 줄었다",
-           "캡션 설명의 머리 동사가 몇 가지나 쓰이는지 (유효 가짓수). 시즌마다 건수가 달라 1,500건씩 뽑아 맞춘 값이다.\n"
-           "모든 사건으로 넓히면 영어만 줄고 스페인어는 그대로다. 2020년은 60경기 단축 시즌, 2026년은 8월까지.", dy=0.055)
+    titled(fig, "홈런 캡션의 동사는 7년 사이 절반 수준으로 줄었습니다",
+           "캡션 설명의 머리 동사가 몇 가지나 쓰이는지 세었습니다 (유효 가짓수). 시즌마다 건수가 달라 1,500건씩 뽑아 맞춘 값입니다.\n"
+           "모든 사건으로 넓히면 영어만 줄고 스페인어는 비슷합니다. 2020년은 60경기 단축 시즌이고 2026년은 8월까지입니다.", dy=0.055)
     fig.savefig(OUT / "fig5_seasons.png", dpi=170)
     plt.close(fig)
 
@@ -385,9 +407,9 @@ def fig6(lead_es, spec):
         ax.set_xlabel(xlab)
         ax.set_title(name, fontsize=13, pad=8)
     axes[0].legend(loc="lower right", frameon=False, fontsize=10.5)
-    titled(fig, "영어는 동사를 바꿔 쓰고, 스페인어는 홈런의 이름을 바꿔 쓴다",
-           "같은 하이라이트에 붙은 영어 캡션과 스페인어 캡션 15만 쌍. 왼쪽은 문장을 이끄는 동사, 오른쪽은 그 사건에서만 쓰이는 명사\n"
-           "(쓰임의 80% 이상이 그 사건인 명사)가 몇 가지나 고르게 쓰이는지.", dy=0.065)
+    titled(fig, "영어는 동사를, 스페인어는 홈런의 이름을 바꿔 쓰는 경향이 보입니다",
+           "같은 하이라이트에 붙은 영어 캡션과 스페인어 캡션 15만 쌍을 견줬습니다. 왼쪽은 문장을 이끄는 동사, 오른쪽은 그 사건에서만 쓰이는 명사\n"
+           "(쓰임의 80% 이상이 그 사건인 명사)가 몇 가지나 고르게 쓰이는지입니다.", dy=0.065)
     fig.savefig(OUT / "fig6_en_es.png", dpi=170)
     plt.close(fig)
 
@@ -421,11 +443,102 @@ def fig7(al):
     ax.set_xlim(-0.42, 1.5)
     ax.set_ylim(-0.7, H + 0.6)
     ax.axis("off")
-    titled(fig, "영어의 홈런 동사는 스페인어에서 어디로 가는가",
-           "선 굵기는 그 영어 동사로 시작한 캡션 가운데 스페인어판이 그 동사로 시작한 비율 (2% 이상만).\n"
-           "영어의 여러 동사가 conectar 하나로 모이고, despachar·detonar 같은 스페인어 전용 동사는 따로 있다.", dy=0.052)
+    titled(fig, "영어의 홈런 동사는 스페인어에서 어디로 갈까요",
+           "선 굵기는 그 영어 동사로 시작한 캡션 가운데 스페인어판이 그 동사로 시작한 비율입니다 (2% 이상만).\n"
+           "영어의 여러 동사가 conectar 하나로 모이는 모습이고, despachar·detonar 같은 스페인어 전용 동사도 따로 있습니다.", dy=0.052)
     fig.savefig(OUT / "fig7_en_es_verbs.png", dpi=170)
     plt.close(fig)
+
+
+# ------------------------------------------------------------------ fig 8
+F8_ROWS = [  # 사건, 영어 머리 동사, 스페인어 머리 동사, 스페인어가 차이를 싣는 말, 그 말의 한국어 뜻
+    ("single", "single", "pegar", "sencillo", "단타"),
+    ("double", "double", "pegar", "doble", "2루타"),
+    ("home_run", "homer", "batear", "jonrón", "홈런"),
+    ("field_out", "ground out", "batear", "rodado", "땅볼"),
+    ("field_out", "fly out", "batear", "elevado", "뜬공"),
+    ("field_out", "line out", "batear", "línea", "라인드라이브"),
+    ("field_out", "pop out", "batear", "elevadito", "내야 뜬공"),
+    ("strikeout", "strike out", "poncharse", "tirándole", "헛스윙하며"),
+    ("strikeout", "call out", "poncharse", "sin tirarle", "휘두르지 않고"),
+    ("walk", "walk", "recibir", "base por bolas", "볼넷"),
+]
+F8_VERB_KO = {"pegar": "치다", "batear": "치다", "poncharse": "삼진을 당하다", "recibir": "받다"}
+
+
+def strikeout_split_es() -> dict:
+    """스페인어 기록 문장의 삼진이 tirándole(헛스윙)과 sin tirarle(지켜봄)로 갈리는 비율.
+    표현 단위로는 둘 다 tirar 여서 표에서는 갈리지 않는다. 그래서 글에서 직접 센다."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import lexlib as X
+
+    d = X.load_pbp_es(ROOT, ["date", "event_type", "desc_es_m"])
+    t = d[(d.date < X.HOLDOUT_FROM) & (d.event_type == "strikeout")].desc_es_m.dropna()
+    return {w: float(t.str.contains(w, regex=False).mean()) for w in ("tirándole", "sin tirarle")}
+
+
+def fig8(lead_en, lead_es, bip_es, so_es, plays=None):
+    # NanumGothic 에는 ó, í, á 같은 글자가 없다. 이 그림에서만 없는 글자를 DejaVu Sans 로 받친다 (다른 그림은 그대로 둔다)
+    fam = plt.rcParams["font.family"]
+    fam = list(fam) if isinstance(fam, (list, tuple)) else [fam]
+    with plt.rc_context({"font.family": fam + ["DejaVu Sans"]}):
+        return _fig8(lead_en, lead_es, bip_es, so_es, plays)
+
+
+def _fig8(lead_en, lead_es, bip_es, so_es, plays=None):
+    evs = sorted({r[0] for r in F8_ROWS})
+    off_en = {e: dict(parse_top(lead_en[(lead_en.event_type == e) & (lead_en.register == "off")].top12.iloc[0])) for e in evs}
+    off_es = {e: dict(parse_top(lead_es[(lead_es.event_type == e) & (lead_es.register == "off")].top12.iloc[0])) for e in evs}
+    p_es = bip_es[bip_es.register == "off"].set_index(["event_type", "unit"]).p_unit_given_event
+    rows, y, prev = [], 0.0, None
+    for ev, en, es, w, ko in F8_ROWS:  # 스페인어 동사가 같은 줄은 붙이고, 동사가 바뀌면 띄운다
+        y -= 1.0 if es == prev else 1.75
+        prev = es
+        s_w = so_es[w] if ev == "strikeout" else float(p_es.get((ev, w + "|N"), 0.0))
+        rows.append({"ev": ev, "en": en, "es": es, "w": w, "ko": ko, "y": y, "s_en": off_en[ev].get(en, 0.0),
+                     "s_es": off_es[ev].get(es, 0.0), "s_w": s_w})
+    yv = {v: float(np.mean([r["y"] for r in rows if r["es"] == v])) for v in F8_VERB_KO}
+    top = rows[0]["y"]
+    fig, ax = plt.subplots(figsize=(12.2, 8.6))
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.855, bottom=0.02)
+    xl, xm, xr = 0.0, 1.0, 2.0
+    for r in rows:
+        ax.plot([xl + 0.02, xm - 0.02], [r["y"], yv[r["es"]]], color=C1, lw=max(0.9, 9 * r["s_en"]), alpha=0.75,
+                solid_capstyle="round", zorder=1)
+        ax.plot([xm + 0.02, xr - 0.02], [yv[r["es"]], r["y"]], color=C2, lw=max(0.9, 9 * r["s_w"]), alpha=0.6,
+                solid_capstyle="round", zorder=1)
+        ax.plot(xl, r["y"], "o", ms=9, color=C1, mec=SURFACE, mew=2, zorder=3)
+        ax.text(xl - 0.05, r["y"], f"{r['en']}  {r['s_en']:.0%}", ha="right", va="center", fontsize=11.5, color=INK)
+        ax.plot(xr, r["y"], "o", ms=9, color=C2, mec=SURFACE, mew=2, zorder=3)
+        ax.text(xr + 0.05, r["y"], f"{r['w']}  {r['s_w']:.0%}", ha="left", va="center", fontsize=11.5, color=INK)
+        ax.text(xr + 0.80, r["y"], r["ko"], ha="left", va="center", fontsize=10.5, color=MUTED)
+    for v, yy in yv.items():
+        ax.text(xm, yy, v, ha="center", va="center", fontsize=13, fontweight="bold", color=INK,
+                bbox=dict(boxstyle="round,pad=0.45", fc=SURFACE, ec=AXIS, lw=1), zorder=4)
+        ax.text(xm, yy - 0.62, F8_VERB_KO[v], ha="center", va="center", fontsize=10.5, color=MUTED, zorder=4)
+    for ev in dict.fromkeys(r["ev"] for r in rows):  # 왼쪽 끝에 사건 이름. 여러 줄에 걸친 사건은 세로선으로 묶는다
+        yy = [r["y"] for r in rows if r["ev"] == ev]
+        ax.text(xl - 0.80, float(np.mean(yy)), EVENT_KO[ev].split(" (")[0], ha="right", va="center", fontsize=12.5,
+                fontweight="bold", color=INK)
+        if len(yy) > 1:
+            ax.plot([xl - 0.74, xl - 0.74], [min(yy) - 0.25, max(yy) + 0.25], color=AXIS, lw=1.2, solid_capstyle="round")
+    n_en, n_es = len({r["en"] for r in rows}), len({r["es"] for r in rows})
+    for x, head, cnt in ((xl - 0.22, "영어 기록 문장의 머리 동사", f"{n_en}가지"), (xm, "스페인어 기록 문장의 머리 동사", f"{n_es}가지"),
+                         (xr + 0.42, "스페인어가 차이를 싣는 말", "동사 뒤에 붙는 명사와 부사구")):
+        ax.text(x, top + 1.55, head, ha="center", fontsize=11.5, color=INK2, fontweight="bold")
+        ax.text(x, top + 1.05, cnt, ha="center", fontsize=10.5, color=MUTED)
+    ax.set_xlim(-1.32, 3.42)
+    ax.set_ylim(rows[-1]["y"] - 0.9, top + 2.0)
+    ax.axis("off")
+    n_txt = f"같은 타석 {plays / 1e4:.0f}만 개를 적은 두 언어의 기록 문장입니다. " if plays else "같은 타석을 적은 두 언어의 기록 문장입니다. "
+    titled(fig, "기록 문장: 영어는 동사로, 스페인어는 명사로 가르는 것으로 보입니다",
+           n_txt + f"영어는 사건과 타구에 따라 머리 동사가 {n_en}가지로 갈리고, 스페인어는 동사 {n_es}가지에 명사를 붙여 가릅니다.\n"
+           "선 굵기와 숫자는 그 사건의 문장 가운데 그 말이 나온 비율입니다. 두 언어의 비율이 서로 맞는 것은 같은 기록을 틀에 맞춰 적은 글이기 때문으로 보입니다.",
+           dy=0.043)
+    fig.text(0.02, 0.014, "그 사건의 10%에 못 미치는 머리 동사는 그리지 않았습니다 (영어의 hit: 인정 2루타 5%, 만루홈런 2%).", fontsize=9.5, color=MUTED)
+    fig.savefig(OUT / "fig8_en_es_official.png", dpi=170)
+    plt.close(fig)
+    return pd.DataFrame(rows)[["ev", "en", "s_en", "es", "s_es", "w", "s_w"]]
 
 
 def main() -> int:
@@ -453,6 +566,12 @@ def main() -> int:
             fig6(pd.read_csv(LEX / "lead_es.csv"), pd.read_csv(LEX / "specific_vocab.csv"))
         if not only or "7" in only:
             fig7(pd.read_csv(LEX / "align_lead.csv"))
+    if (LEX / "lead_reg_es.csv").exists() and (LEX / "bip_es.csv").exists():
+        if not only or "8" in only:
+            oc = LEX / "official_compare.json"
+            plays = json.loads(oc.read_text(encoding="utf-8"))["plays"]["en"] if oc.exists() else None
+            print(fig8(lead, pd.read_csv(LEX / "lead_reg_es.csv"), pd.read_csv(LEX / "bip_es.csv"), strikeout_split_es(), plays)
+                  .round(3).to_string(index=False))
     print("font:", plt.rcParams["font.family"])
     return 0
 
