@@ -1,0 +1,117 @@
+import { motion } from "motion/react";
+import { state } from "../lib/state.js";
+import { cardData, idleData } from "../lib/card.js";
+import { useVersion } from "../lib/hooks.js";
+import { select, closeCard, mark } from "../lib/actions.js";
+
+const ease = [0.2, 0.7, 0.2, 1];
+const ST = { known: "아는 말", study: "공부할 말", new: "아직 안 본 말" };
+/* 카드 안의 차례: 카드가 들어오고(0.28초), 장면 막대가 0에서 자라고, 그다음에 말의 자리의 말이 세로부터 하나씩 나타난다.
+   한 번에 움직이는 것이 셋을 넘지 않게 간격을 두었다 */
+const BAR = { duration: 0.4, delay: 0.12, ease };
+const chipAt = order => ({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.2, delay: 0.42 + order * 0.07 } });
+
+/* 다른 말로 넘어가는 단추. 누르면 그 말의 카드로 넘어간다 */
+function Chip({ c, kind, order }) {
+  const anim = order === undefined ? {} : chipAt(order);
+  return (
+    <motion.button type="button" className={"chip" + (kind ? " " + kind : "")} lang={c.lang} data-chip={c.id} onClick={() => select(c.id, true)} {...anim}>
+      {c.text}{c.extra && <small>{c.extra}</small>}
+    </motion.button>
+  );
+}
+
+/* 말의 자리: 고른 말을 가운데 두고 세로에 같은 장면에서 바꿔 쓸 말을, 가로에 한 문장에서 같이 쓰는 말을 놓는다 */
+function Place({ d }) {
+  const { alt, co, l } = d;
+  if (!alt.length && !co.length) return null;
+  const v = (c, i) => <Chip key={c.id} c={c} kind="v" order={i} />;
+  const h = (c, i) => <Chip key={c.id} c={c} kind="h" order={alt.length + i} />;
+  const cw = <b className="cw" lang={l}>{d.center}</b>;
+  return alt.length ? (
+    <>
+      <h3>말의 자리</h3>
+      <div className="cross">
+        <div className="up rowc">{alt.slice(0, 3).map(v)}</div>
+        <div className="lf col">{co.slice(0, 3).map(h)}</div>
+        {cw}
+        <div className="rt col">{co.slice(3, 6).map((c, i) => h(c, i + 3))}</div>
+        <div className="dn rowc">{alt.slice(3, 6).map((c, i) => v(c, i + 3))}</div>
+      </div>
+      <p className="axl"><span><b className="v">세로</b> 같은 장면에 바꿔 쓸 말</span><span><b className="h">가로</b> 한 문장에 같이 쓰는 말</span></p>
+    </>
+  ) : (
+    <>
+      <h3>말의 자리</h3>
+      <div className="cross flat">
+        <div className="lf col">{co.slice(0, 3).map(h)}</div>
+        {cw}
+        <div className="rt col">{co.slice(3, 6).map((c, i) => h(c, i + 3))}</div>
+      </div>
+      <p className="axl"><span><b className="h">가로</b> 한 문장에 같이 쓰는 말</span></p>
+    </>
+  );
+}
+
+/* 사전 카드. 내용은 예전 카드와 같고(lib/card.js), 옆에서 미끄러져 들어온다 */
+function Entry({ d }) {
+  return (
+    <motion.div className="card-in" initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.28, ease }}>
+      <button type="button" className="close" onClick={closeCard}>닫기</button>
+      <h2 lang={d.l}>{d.name}</h2>
+      <div className="tagline">
+        <span className="pill l">{d.lang}</span><span className="pill">{d.cls}</span>{d.group && <span>{d.group}</span>}
+        <span className={"pill " + d.st} key={d.st}>{ST[d.st]}</span>
+      </div>
+      <p className="ko">{d.ko || <span className="empty">{d.hint}</span>}</p>
+      {d.base && <p className="base">{d.base}</p>}
+      <p className="freq">{d.freq}</p>
+      {d.evs.length > 0 && (
+        <>
+          <h3>쓰이는 장면</h3>
+          {d.evs.map(e => (
+            <div className="barx" key={e.name}>
+              <span>{e.name}</span>
+              <span className="track"><motion.i initial={{ width: 0 }} animate={{ width: e.pct + "%" }} transition={BAR} /></span>
+              <b>{e.pct}%</b>
+            </div>
+          ))}
+        </>
+      )}
+      {d.nu.length > 0 && <><h3>실제 타구로 본 뉘앙스</h3>{d.nu.map(t => <p className="nu" key={t}>{t}</p>)}</>}
+      <Place d={d} />
+      {d.xs.length > 0 && <><h3>{d.o === "es" ? "스페인어로는" : "영어로는"}</h3><div className="chips">{d.xs.map(c => <Chip key={c.id} c={c} />)}</div></>}
+      <div className="row2 marks">
+        <button type="button" className={"btn sm" + (d.st === "known" ? "" : " ghost")} data-mark="known" onClick={() => mark(d.id, "known")}>아는 말로</button>
+        <button type="button" className={"btn sm" + (d.st === "study" ? "" : " ghost")} data-mark="study" onClick={() => mark(d.id, "study")}>공부할 말로</button>
+      </div>
+    </motion.div>
+  );
+}
+
+/* 고른 말이 없을 때는 공부할 말 목록 */
+function Idle() {
+  const d = idleData();
+  return (
+    <motion.div className="card-in" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+      <h3 className="nb">공부할 말 {d.n}개</h3>
+      {d.n ? (
+        <>
+          <div className="chips">{d.chips.map(c => <button type="button" className="chip" lang={d.l} key={c.id} data-chip={c.id} onClick={() => select(c.id, true)}>{c.text}</button>)}</div>
+          {d.more && <p className="empty">최근 60개만 보입니다.</p>}
+        </>
+      ) : <p className="empty">문장에서 모르는 말을 누르면 여기에 모입니다. 다음 경기의 예습과 문제에 먼저 나옵니다.</p>}
+      <p className="empty">아는 말은 {d.known}개입니다. 공부 기록은 이 브라우저에만 남습니다.</p>
+    </motion.div>
+  );
+}
+
+export default function CardPanel() {
+  useVersion();
+  const d = state.sel ? cardData(state.sel) : null;
+  return (
+    <aside className={"card" + (d ? "" : " idle") + (state.sheet ? " show" : "")} id="card" aria-live="polite">
+      {d ? <Entry key={d.id} d={d} /> : <Idle />}
+    </aside>
+  );
+}

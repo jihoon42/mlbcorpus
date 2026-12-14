@@ -1,11 +1,14 @@
 import { MotionConfig } from "motion/react";
 import { useRoute, href } from "./lib/route.js";
 import { OLD_SCREEN } from "./lib/screens.js";
+import { useEffect } from "react";
 import Home from "./screens/Home.jsx";
+import Read from "./screens/Read.jsx";
 
 /* 뼈대: 머리, 화면 하나, 발. 화면 전환은 주소의 hash로 한다 */
 export default function App() {
   const route = useRoute();
+  useEffect(() => { window.scrollTo(0, 0); }, [route]);   // 화면을 바꾸면 맨 위에서 시작한다
   return (
     <MotionConfig reducedMotion="user">
       <div className="wrap">
@@ -13,7 +16,7 @@ export default function App() {
           <a className="brand" href={href("home")}>Play-by-Word</a>
           {route !== "home" && <span className="wip">12월 14일, React로 옮기는 중</span>}
         </header>
-        {route === "home" ? <Home /> : (
+        {route === "home" ? <Home /> : route === "read" ? <Read /> : (
           <section className="soon">
             <h2>이 화면은 옮기는 중입니다</h2>
             <p>{OLD_SCREEN}</p>

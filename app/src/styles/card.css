@@ -1,0 +1,55 @@
+/* 사전 카드. 고른 말이 없을 때는 공부할 말 목록. 발표 슬라이드의 사전 카드와 같은 모양이다 */
+aside.card{position:sticky;top:14px;margin-top:20px;max-height:calc(100vh - 28px);overflow-x:hidden;overflow-y:auto;border-radius:var(--radius)}
+.card-in{background:var(--card);border-radius:var(--radius);padding:22px 24px 18px}
+.card h2{font-size:2.1rem;line-height:1.1;overflow-wrap:anywhere}
+.card h3{font-family:var(--sans);font-size:.78rem;font-weight:800;letter-spacing:.1em;color:var(--orange-deep);margin:16px 0 7px}
+.card h3.nb{font-size:.95rem;letter-spacing:0;color:var(--ink);margin:0 0 12px}
+.card .empty{display:block;margin-top:10px;font-size:.86rem}
+.tagline{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:10px 0 12px;font-size:.8rem;color:var(--muted)}
+.pill{box-shadow:inset 0 0 0 1px var(--line);padding:1px 9px;border-radius:999px}
+.pill.l{box-shadow:inset 0 0 0 1px var(--blue-deep);color:var(--blue-deep)}
+.pill.study{box-shadow:none;background:var(--orange);color:#fff;font-weight:700;animation:pill .36s var(--ease)}
+.pill.known{box-shadow:none;background:var(--green);color:#fff;font-weight:700;animation:pill .36s var(--ease)}
+@keyframes pill{from{transform:scale(1.18)}}
+.card .ko{font-size:1.14rem;font-weight:700;color:var(--ink);margin-bottom:6px}
+.card .ko .empty{font-weight:400;margin:0}
+.base,.freq{font-size:.86rem;color:var(--muted);margin-bottom:5px}
+.barx{display:grid;grid-template-columns:auto 1fr 42px;gap:10px;align-items:center;font-size:.9rem;margin:6px 0}
+.barx>span:first-child{min-width:3.4em}
+.barx .track{display:block;height:15px;border-radius:5px;background:rgba(20,24,29,.07);overflow:hidden}
+.barx i{display:block;height:100%;background:var(--orange);border-radius:5px}
+.barx b{font-weight:800;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.nu{font-size:.84rem;line-height:1.5;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:0;box-shadow:inset 0 0 0 1.5px var(--line);background:#fff;padding:3px 11px;border-radius:999px;font-size:.92rem;white-space:nowrap;color:var(--ink);transition:background var(--t-fast),color var(--t-fast)}
+.chip small{color:var(--muted);font-size:.7rem;margin-left:5px}
+.chip.v{box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue-deep)}
+.chip.h{box-shadow:inset 0 0 0 1.5px var(--green);color:var(--green)}
+.chip:hover{background:var(--ink);color:#fff}
+.chip.v:hover{background:var(--blue-deep)} .chip.h:hover{background:var(--green)}
+.chip:hover small{color:#fff}
+.close{float:right;border:0;box-shadow:inset 0 0 0 1px var(--line);background:none;border-radius:999px;padding:2px 11px;font-size:.8rem;color:var(--muted);margin:0 0 6px 10px}
+.close:hover{box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
+.marks{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.marks .btn{background:var(--ink)}
+.marks .btn.ghost{background:none}
+.marks .btn.ghost:hover{background:#fff}
+
+/* 말의 자리: 세로는 바꿔 쓸 말(계열 관계), 가로는 같이 쓰는 말(통합 관계) */
+.cross{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px 10px;align-items:center;justify-items:center;padding:2px 0}
+.cross .cw{grid-column:2;grid-row:2;font-family:var(--serif);font-weight:800;font-size:1.45rem;color:var(--ink);white-space:nowrap;padding:0 4px}
+.cross.flat .cw,.cross.flat .lf,.cross.flat .rt{grid-row:1}
+.cross .up{grid-column:1 / -1;grid-row:1} .cross .dn{grid-column:1 / -1;grid-row:3}
+.cross .lf{grid-column:1;grid-row:2;justify-self:end} .cross .rt{grid-column:3;grid-row:2;justify-self:start}
+.cross .col{display:flex;flex-direction:column;gap:5px;align-items:center;max-width:100%}
+.cross .rowc{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.cross .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.axl{font-size:.76rem;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-top:10px}
+.axl b.v{color:var(--blue-deep)} .axl b.h{color:var(--green)}
+
+@media (max-width:900px){
+  /* 카드는 아래에서 올라오는 판. 뜻풀이 줄의 말을 누르면 열린다 */
+  aside.card{display:none;position:fixed;left:0;right:0;bottom:0;top:auto;max-height:62vh;margin:0;border-radius:var(--radius) var(--radius) 0 0;z-index:9;box-shadow:0 -10px 28px rgba(20,24,29,.16)}
+  aside.card.show{display:block}
+  .card-in{border-radius:var(--radius) var(--radius) 0 0}
+}
