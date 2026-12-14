@@ -1,0 +1,26 @@
+/* 바탕 모양: 여백, 글자, 단추, 머리 */
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word}
+h1,h2,h3{font-family:var(--serif);font-weight:800;color:var(--ink);line-height:1.25;margin:0}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px 96px}
+.kicker{font-size:.82rem;font-weight:800;letter-spacing:.14em;color:var(--blue-deep)}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;background:var(--orange-deep);color:#fff;font-weight:800;padding:11px 22px;font-size:1rem;text-decoration:none;transition:background var(--t-fast),transform var(--t-fast)}
+.btn:hover{background:var(--orange)}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-weight:700}
+.btn.ghost:hover{background:var(--card)}
+.btn.sm{padding:6px 14px;font-size:.86rem}
+
+/* 머리: 이름과 "옮기는 중" 표시 */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:22px 0 16px;border-bottom:1px solid var(--line)}
+.brand{font-family:var(--serif);font-weight:800;font-size:1.35rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
+.wip{font-size:.8rem;font-weight:700;color:var(--orange-deep);background:var(--card);border-radius:999px;padding:3px 12px}
+.soon{background:var(--card);border-radius:var(--radius);padding:28px 32px;margin-top:32px;max-width:640px}
+.soon h2{font-size:1.5rem;margin-bottom:8px}
+.soon p{color:var(--muted)}

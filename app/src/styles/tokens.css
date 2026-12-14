@@ -1,0 +1,24 @@
+/* 색과 글꼴. 발표 슬라이드와 한 벌로 보이게 같은 값을 쓴다.
+   제목과 영어 표현은 Nanum Myeongjo 800, 본문은 Nanum Gothic. 글꼴은 @fontsource 패키지로 묶음에 넣는다. */
+:root{
+  color-scheme:light;
+  --ink:#14181d;          /* 먹색 */
+  --text:#33373d;         /* 본문 */
+  --muted:#5f5e59;        /* 옅은 글 */
+  --line:#d9d6cc;         /* 선 */
+  --bg:#fbfaf7;           /* 바탕 */
+  --card:#f1eee6;         /* 카드. 그림의 바탕과 같은 색이라 그림을 그대로 올리면 경계 없이 녹는다 */
+  --blue:#2a78d6;
+  --blue-deep:#1f5fae;
+  --orange:#eb6834;
+  --orange-deep:#b4471c;
+  --green:#127a55;
+  --navy:#12263a;
+  --serif:"Nanum Myeongjo",serif;
+  --sans:"Nanum Gothic",sans-serif;
+  /* 움직임은 짧게 한다 */
+  --t-fast:.2s;
+  --t-slow:.4s;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --radius:18px;
+}
