@@ -9,6 +9,7 @@ import Tabs from "../components/Tabs.jsx";
 import { useWordKeys } from "../components/keys.js";
 import { Reading } from "./Read.jsx";
 import Recap from "./Recap.jsx";
+import Prep from "./Prep.jsx";
 
 /* 날짜와 경기 고르기, 언어 고르기. 예전 화면의 방식을 그대로 옮겼다 */
 function Pick() {
@@ -68,6 +69,7 @@ export default function Game({ route }) {
         <div>
           <Tabs route={route} />
           {route === "recap" ? <Recap key={g.pk + l} g={g} lang={l} both={state.both} />
+            : route === "prep" ? <Prep key={g.pk + l} lang={l} />
             : <Reading key={g.pk + l} g={g} lang={l} both={state.both} />}
         </div>
         <CardPanel />

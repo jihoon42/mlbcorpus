@@ -3,7 +3,7 @@
 export const SCREENS = [
   { id: "read", name: "읽기", note: "1회초부터 마지막 타석까지. 모르는 말만 누른다", done: true },
   { id: "card", name: "사전 카드", note: "뜻, 쓰이는 장면, 바꿔 쓸 말과 같이 쓰는 말", done: true },
-  { id: "prep", name: "예습", note: "그 경기에 나올 낯선 말 열 개", done: false,
+  { id: "prep", name: "예습", note: "그 경기에 나올 낯선 말 열 개", done: true,
     desc: "지난 경기에서 몰랐던 말과 이 경기에 자주 나오는 낯선 말을 열 개까지 카드로 냅니다. 뜻을 먼저 떠올리고, 뜻을 본 다음 알고 있었는지 답합니다." },
   { id: "quiz", name: "문제", note: "그 경기 문장으로 열 문제", done: false,
     desc: "그 경기의 문장으로 열 문제를 만듭니다. 빈칸에 들어갈 말 고르기, 칠한 말의 뜻 고르기, 말을 순서대로 눌러 기록 문장 만들기 세 가지입니다." },

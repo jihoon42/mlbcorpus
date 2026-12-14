@@ -12,7 +12,7 @@ const onKey = act => e => { if (e.key === "Enter" || e.key === " ") { e.preventD
 
 /* 표현 하나. 아직 안 본 말은 옅은 점선, 공부할 말은 굵은 밑줄, 아는 말은 표시가 없다.
    제 상태만 보고 있다가 바뀌면 혼자 다시 그린다. 처음 그릴 때와 상태가 달라졌으면 chg를 붙여 바뀌는 순간이 보이게 한다 */
-const Unit = memo(function Unit({ seg, lang, sKey, hk }) {
+export const Unit = memo(function Unit({ seg, lang, sKey, hk }) {
   const id = lang + ":" + seg.key;
   const snap = useSnap(() => statusOf(lang, seg.key) + (state.sel === id ? " sel" : ""));
   const st = snap.split(" ")[0], first = useRef(st);
@@ -24,7 +24,7 @@ const Unit = memo(function Unit({ seg, lang, sKey, hk }) {
 });
 
 /* 표현이 아닌 낱말. 스페인어로 공부할 때는 관사, 전치사, 서수 같은 기초 낱말도 누를 수 있다 */
-function Plain({ seg, lang, sKey }) {
+export function Plain({ seg, lang, sKey }) {
   if (lang !== "es" || seg.name || !seg.w) return seg.text;
   const low = seg.text.toLowerCase();
   if (!BASIC_ES[low]) return seg.text;
@@ -33,7 +33,7 @@ function Plain({ seg, lang, sKey }) {
 }
 
 /* 문장 아래의 뜻풀이 줄. 누른 말의 뜻이 누른 차례로 나타난다. 줄의 말을 누르면 카드가 열린다 */
-function Gloss({ sKey }) {
+export function Gloss({ sKey }) {
   useSnap(() => (state.gl[sKey] || []).length);
   const list = state.gl[sKey] || [];
   const anim = { initial: { opacity: 0, y: -4 }, animate: { opacity: 1, y: 0 }, transition: tr({ duration: 0.2 }) };

@@ -37,9 +37,10 @@ export function ensureDate() { if (state.sched.status === "idle") loadDate(); }
 
 /* ---------- 경기 하나: 전 타석의 기록 문장(영어, 스페인어), 하이라이트 캡션, 기사 ---------- */
 export async function loadGame(pk) {
-  state.pk = pk; state.g = null; state.sel = null; state.sheet = false;
+  state.pk = pk; state.g = null; state.prep = null; state.sel = null; state.sheet = false;
   state.gl = {}; state.checked = new Set(); state.looked = {}; state.rv = {};
   state.read = new Set((store.read.find(x => x[0] === pk) || [0, []])[1]);
+  state.prepSeen = { en: new Set(), es: new Set() };
   state.base = { en: store.known.en.size, es: store.known.es.size };
   state.msg = null;
   bump();

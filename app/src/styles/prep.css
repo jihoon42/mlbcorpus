@@ -1,0 +1,37 @@
+/* 예습: 카드 한 장씩. 위의 점들이 몇 장째인지와 답한 결과를 보여 준다 */
+.flash,.sum{background:var(--card);border-radius:var(--radius);padding:24px 28px 22px;margin:18px 0 0;max-width:740px;overflow:hidden}
+.flash:focus,.sum:focus{outline:none}
+.flash:focus-visible,.sum:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.dots{display:flex;gap:5px;margin-bottom:16px}
+.dots i{flex:0 1 24px;height:5px;border-radius:3px;background:rgba(20,24,29,.12);transition:background-color var(--t-fast)}
+.dots i.k{background:var(--green)} .dots i.s{background:var(--orange)} .dots i.cur{background:var(--navy)}
+.flash .cnt{font-size:.82rem;color:var(--muted);margin-bottom:12px}
+.flash .sent{font-size:1.36rem;line-height:1.5}
+.flash .sent.lone{font-size:1.8rem}
+.flash .ask{font-size:.9rem;color:var(--muted);margin:16px 0 12px}
+.flash .a{font-size:1.2rem;font-weight:800;color:var(--ink);margin:16px 0 4px}
+.flash .more,.flash .base{font-size:.88rem;color:var(--muted);margin-bottom:4px}
+.flash .row2{margin-top:14px}
+.flash .keys{margin-top:14px}
+.sum p{margin-bottom:14px}
+.flash .btn.ghost:hover,.sum .btn.ghost:hover{background:#fff}
+/* 칠한 말. 문제 화면도 같이 쓴다 */
+.tgt{background:rgba(235,104,52,.22);padding:0 3px;border-radius:3px;color:inherit}
+
+/* 문형: 가로가 문장의 틀, 세로가 그 자리에 갈아 끼울 수 있는 말. 세로는 사전 카드의 "바꿔 쓸 말"과 같은 파랑이다 */
+.ptns{margin-top:40px}
+.ptns h3{font-size:1.2rem}
+.ptns .note{max-width:70ch;margin:4px 0 12px}
+.ptn{border-top:1px solid var(--line);padding:14px 0 13px}
+.ptn .pn{font-size:.78rem;color:var(--muted);margin-bottom:7px}
+.ptr{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 10px;font-size:1.13rem;line-height:1.6;color:var(--ink)}
+.ptr .nm{font-size:.76rem;color:var(--muted);background:#fff;box-shadow:inset 0 0 0 1px var(--line);border-radius:999px;padding:1px 10px;margin-top:.36em}
+.ptr .colx{display:flex;flex-direction:column;border-left:2px solid var(--blue);padding-left:8px}
+.ptr .colx small{font-size:.68rem;color:var(--muted);margin-left:6px}
+.pex{font-size:.95rem;color:var(--muted);margin-top:8px}
+.pex::before{content:"예";font-size:.72rem;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-right:8px}
+
+@media (max-width:900px){
+  .flash,.sum{padding:20px 18px 18px}
+  .flash .sent{font-size:1.24rem}
+}

@@ -13,7 +13,7 @@ MLB Stats API를 부른다. 한 번 돌릴 때 주소 다섯 개(그날의 경�
 
 고르는 이름: en(영어 전 과정과 탭), es(스페인어), both(두 언어 같이 보기), fail(API 실패와 부르지 않는 화면), narrow(좁은 화면),
 mid(중간 너비), keys(키보드), motion(움직임 줄이기), beats(한 번에 움직이는 것의 수), pick(날짜와 경기 고르기),
-recap(기사 화면),
+recap(기사 화면), prep(예습 화면),
 preview(묶은 결과. 이름을 적었을 때만 돈다. app/dist는 올려 둔 묶음이라 건드리지 않고 저장소 밖의 폴더에 묶는다:
 `npx vite build --outDir <폴더> --emptyOutDir` 뒤 `npx vite preview --outDir <폴더>`를 켜 둔다)."""
 import argparse, functools, hashlib, http.server, json, sys, threading, time
@@ -56,7 +56,7 @@ TABS_N = "[...document.querySelectorAll('#tabs .tab')].map(t => [[...t.childNode
 TABS_O = "[...document.querySelectorAll('#tabs .tab')].map(t => [t.textContent, t.getAttribute('aria-selected')])"
 MINI = "(document.querySelector('#mini') || {}).textContent || ''"
 TABS = [("예습", "prep"), ("문제", "quiz"), ("기사", "recap"), ("맞대결", "rel")]
-PORTED = {"recap": ".recap"}   # 옮긴 화면과 그 화면의 뿌리. 화면을 옮길 때마다 여기에 더한다
+PORTED = {"recap": ".recap", "prep": ".prep"}   # 옮긴 화면과 그 화면의 뿌리. 화면을 옮길 때마다 여기에 더한다
 TODO = [t for t in TABS if t[1] not in PORTED]
 store = lambda side, key: {k: v for k, v in side.js(f"JSON.parse(localStorage.getItem('{key}'))").items() if k != "lang"}   # 공부 기록. lang은 여는 방법이 달라서 뺀다
 
@@ -78,10 +78,11 @@ def diff(a, b, path="", out=None, limit=40):
     return out
 
 class Side:
-    def __init__(self, run, url, kind, viewport=(1280, 900), block=False, route=None, **opts):
+    def __init__(self, run, url, kind, viewport=(1280, 900), block=False, route=None, init=None, **opts):
         self.kind, self.run = kind, run
         self.ctx = run.browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, locale="ko-KR", **opts)
         run.ctxs.append(self.ctx)
+        if init: self.ctx.add_init_script(init)   # 페이지의 스크립트보다 먼저 돈다. 공부 기록을 미리 넣어 둘 때 쓴다
         self.errors, self.reqs = [], []
         if route: self.ctx.route("https://statsapi.mlb.com/**", route)
         elif block: self.ctx.route("https://statsapi.mlb.com/**", lambda route: route.abort())
@@ -450,7 +451,7 @@ def motion(R):
 
 BEATS = """async sel => {
   const groupOf = el => el.closest('.gls') ? 'gloss' : el.matches('.u') ? 'word' : el.matches('.card-in') ? 'card' : el.closest('.barx') ? 'bars' : el.closest('.meter') ? 'meter' : el.closest('#mini') ? 'mini'
-    : el.matches('.chip') ? 'chip:' + el.dataset.chip : el.matches('.rise') ? 'rise:' + [...el.parentElement.children].indexOf(el) : el.matches('.pill') ? 'pill' : el.closest('.line') ? 'cell' : el.closest('.hend') ? 'hend' : 'other:' + el.className;
+    : el.matches('.chip') ? 'chip:' + el.dataset.chip : el.closest('.flash, .sum') ? 'flash' : el.matches('.rise') ? 'rise:' + [...el.parentElement.children].indexOf(el) : el.matches('.pill') ? 'pill' : el.closest('.line') ? 'cell' : el.closest('.hend') ? 'hend' : 'other:' + el.className;
   const w = e => e.getBoundingClientRect().width, watch = () => [...document.querySelectorAll('#card .barx i, .meter .bar i')];
   const lastW = new Map(), out = [], t0 = performance.now();
   document.querySelector(sel).click();
@@ -702,6 +703,207 @@ def recap(R):
     R.ok("[기사 움직임] 줄임: 옮기자마자 제목과 문단이 다 보인다", r["rise"] and all(v == 1 for v in r["rise"]) and r["running"] == 0, r)
     R.ok("[기사 움직임] 보통: 옮긴 직후에는 아래 문단이 아직 보이지 않고, 끝나면 다 보인다", any(v < 1 for v in d["rise"]) and d["running"] > 0 and all(v == 1 for v in d["after"]), d)
 
+PREP = """() => {
+  const norm = s => (s == null ? null : s.replace(/\\s+/g, " ").trim()), q = s => document.querySelector(s), t = s => { const n = q(s); return n ? norm(n.textContent) : null; };
+  const f = q(".flash"), sm = q(".sum"), box = f || sm, s = f && f.querySelector(".sent");
+  return { lead: t(".lead"), kind: f ? "card" : sm ? "sum" : null, dots: box ? [...box.querySelectorAll(".dots i")].map(i => i.className) : [],
+    cnt: t(".flash .cnt"), sent: s ? { cls: [...s.classList].sort().join(" "), lang: s.lang, text: s.textContent, marks: [...s.querySelectorAll(".tgt")].map(m => m.textContent) } : null,
+    ask: t(".flash .ask"), a: t(".flash .a"), more: t(".flash .more"), base: t(".flash .base"), keys: t(".flash .keys"), sum: sm ? norm(sm.querySelector("p").textContent) : null,
+    buttons: box ? [...box.querySelectorAll("button")].map(b => [b.textContent, b.classList.contains("ghost")]) : [] };
+}"""
+PTNS = """() => {
+  const norm = s => (s == null ? null : s.replace(/\\s+/g, " ").trim()), sec = document.querySelector(".ptns");
+  if (!sec) return null;
+  const unit = u => [u.dataset.id, u.textContent, ["new", "study", "known"].find(c => u.classList.contains(c)), u.dataset.o || "", u.classList.contains("sel")];
+  return { h: sec.querySelector("h3").textContent, note: norm(sec.querySelector(".note").textContent), ptns: [...sec.querySelectorAll(".ptn")].map(p => { const r = p.querySelector(".ptr"), ex = p.querySelector(".pex");
+    return { pn: p.querySelector(".pn").textContent, key: r.dataset.s, gkey: p.querySelector(".gls").dataset.g, pex: ex.textContent, pexLang: ex.lang, gls: [...p.querySelectorAll(".gls .ge")].map(e => [e.tagName, e.textContent]),
+      row: [...r.children].map(c => (c.matches(".nm") ? ["P", c.textContent] : c.matches(".lt") ? ["L", norm(c.textContent), [...c.querySelectorAll(".b")].map(b => [b.dataset.b, b.textContent])]
+        : ["S", [...c.children].map(x => [unit(x.querySelector(".u")), (x.querySelector("small") || {}).textContent || ""])])) }; }) };
+}"""
+SEED = "(() => {{ if (!localStorage.getItem('{key}')) localStorage.setItem('{key}', JSON.stringify({val})); }})()"
+FC = """async sel => { const el = document.querySelector(sel); if (el) el.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true })); await new Promise(r => setTimeout(r, 70));
+  const c = document.querySelector('.flash .fc, .sum'); return { op: Math.round(100 * +getComputedStyle(c).opacity) / 100, running: document.getAnimations().length }; }"""
+
+def prep(R):
+    """예습 화면. 카드 넘기기(무엇을 내는지, 문장 속의 칠한 말, 뜻을 본 뒤 답하는 차례, 답에 따른 기록)와 이 경기의 문형을 예전 화면과 견준다"""
+    env = R.env
+    def pair(label, qn, qo, seed=None, **kw):
+        mk = lambda key: SEED.format(key=key, val=json.dumps(seed)) if seed else None
+        n = R.side(env.NEW + qn, f"새 화면(예습, {label})", init=mk("pbw3"), **kw); n.page.wait_for_selector(".prep .flash, .prep .sum", timeout=WAIT); time.sleep(1.2)
+        o = R.side(env.OLD + qo, f"예전 화면(예습, {label})", init=mk("pbw2"), **kw); o.page.wait_for_selector(".flash, .sum", timeout=WAIT); time.sleep(0.5)
+        return n, o
+    def state(n, o): return [n.js(PREP), n.head(), n.js(MINI)], [o.js(PREP), o.head(), o.js(MINI)]
+    def do(tag, n, o, what, name, settle=1.0):   # 두 화면에서 같은 일을 한다. 단추는 [data-prep], 글쇠는 그대로 누른다
+        for side, wait in ((n, settle), (o, 0.4)):
+            if what.startswith("key:"): side.page.keyboard.press(what[4:])
+            else: side.page.locator(f'[data-prep="{what}"]').first.click()
+            time.sleep(wait)
+        a, b = state(n, o)
+        R.check(f"[예습 {tag}] {name}: 카드, 머리, 작은 진도", a, b)
+        return a[0]
+    def walk(tag, n, o, answers):   # 남은 카드를 끝까지 넘긴다. 뜻을 보고 답한다
+        seen = []
+        for i in range(12):
+            a = n.js(PREP)
+            if a["kind"] != "card": break
+            seen.append((a["cnt"].split(". ", 1)[1], a["sent"]["cls"], a["sent"]["marks"][:1]))
+            for side, wait in ((n, 0.45), (o, 0.25)): side.page.keyboard.press("Space"); time.sleep(wait)
+            x, y = n.js(PREP), o.js(PREP)
+            if x != y: R.check(f"[예습 {tag}] {i + 1}번째 카드의 뜻", x, y)
+            for side, wait in ((n, 0.45), (o, 0.25)): side.page.keyboard.press(answers[i % len(answers)]); time.sleep(wait)
+        time.sleep(0.6)
+        a, b = state(n, o)
+        R.check(f"[예습 {tag}] 끝까지 넘긴 뒤: 마친 안내, 머리, 작은 진도", a, b)
+        return seen, a[0]
+    # 영어, 기록이 비어 있을 때
+    n, o = pair("영어", "#/prep", "?lang=en&tab=prep")
+    R.check("[예습 영어] 부르는 주소와 횟수", sorted(n.reqs), sorted(o.reqs))
+    a, b = state(n, o)
+    R.check("[예습 영어] 첫 카드, 머리, 작은 진도", a, b)
+    R.check("[예습 영어] 탭과 고른 말이 없을 때의 카드", [n.js(TABS_N), n.card()], [o.js(TABS_O), o.card()])
+    pa, pb = n.js(PTNS), o.js(PTNS)
+    R.check("[예습 영어] 이 경기의 문형: 틀, 갈아 끼우는 말과 횟수, 예문", pa, pb)
+    print("    카드", len(a[0]["dots"]), "장 | 첫 카드:", a[0]["cnt"], "| 칠한 말", len(a[0]["sent"]["marks"]), "곳 | 문형", len(pa["ptns"]) if pa else 0, "개:", [x["pn"] for x in pa["ptns"]] if pa else [])
+    n.shot("prep-1-card")
+    do("영어", n, o, "show", "뜻 보기를 누르면"); n.shot("prep-2-shown")
+    do("영어", n, o, "k", "알고 있었어요를 누르면")
+    do("영어", n, o, "key:2", "뜻을 보기 전에 2(모르는 말)를 누르면 뜻부터 보인다")
+    x = do("영어", n, o, "key:2", "한 번 더 2를 누르면 공부할 말이 되고 넘어간다")
+    R.ok("[예습 영어] 점들이 답한 결과를 보여 준다 (알았다, 몰랐다, 지금)", x["dots"][:3] == ["k", "s", "cur"], x["dots"])
+    do("영어", n, o, "key:Space", "스페이스는 뜻 보기")
+    do("영어", n, o, "key:1", "1은 아는 말")
+    do("영어", n, o, "k", "뜻을 보기 전에 이미 알아요를 누르면")
+    do("영어", n, o, "show", "다음 카드에서 뜻 보기를 누르면")
+    do("영어", n, o, "s", "몰랐어요를 누르면")
+    R.check("[예습 영어] 답한 뒤의 공부 기록 (새 pbw3 = 예전 pbw2)", store(n, "pbw3"), store(o, "pbw2"))
+    seen, end = walk("영어", n, o, ["1", "2"])
+    R.ok("[예습 영어] 다 넘기면 마친 안내와 단추 둘이 나온다", end["kind"] == "sum" and [x[0] for x in end["buttons"]] == ["읽기 시작", "낯선 말 더 예습하기"], end["sum"])
+    print("    마친 안내:", end["sum"]); n.shot("prep-3-done")
+    R.check("[예습 영어] 다 넘긴 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    # 문형의 말을 누른다
+    sel = ".ptns .ptr .u.new"
+    if R.ok("[예습 영어] 문형에 누를 말이 있다", n.page.locator(sel).count() > 0 and n.page.locator(sel).count() == o.page.locator(sel).count(), n.page.locator(sel).count()):
+        n.click(sel, 1.6); o.click(sel, 0.5)
+        R.check("[예습 영어] 문형의 말을 누르면 그 틀 아래의 뜻풀이 줄과 표시", n.js(PTNS), o.js(PTNS))
+        R.check("[예습 영어] 문형의 말을 누른 뒤: 카드, 머리, 공부 기록", [n.card(), n.head(), store(n, "pbw3")], [o.card(), o.head(), store(o, "pbw2")])
+        n.js("document.querySelector('.ptns').scrollIntoView({block:'start'})"); time.sleep(0.3); n.shot("prep-4-patterns"); n.js("window.scrollTo(0, 0)"); o.js("window.scrollTo(0, 0)")
+    # 낯선 말 더 예습하기: 이미 낸 말은 다시 내지 않는다
+    first = do("영어", n, o, "again", "낯선 말 더 예습하기를 누르면 새 묶음")
+    R.ok("[예습 영어] 새 묶음은 카드로 시작한다", first["kind"] == "card" and first["dots"][0] == "cur", first["cnt"])
+    seen2, _ = walk("영어, 둘째 묶음", n, o, ["2", "1", "1"])
+    print("    둘째 묶음", len(seen2), "장")
+    R.check("[예습 영어] 둘째 묶음 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    # 읽기 시작: 읽기로 가고, 예습에서 답한 것이 읽기 화면의 표시에 그대로 보인다
+    n.click('.sum .btn:has-text("읽기 시작")', 1.2); o.click('.sum [data-tab="read"]', 0.6)
+    at = n.js("[location.hash, Math.round(document.querySelector('#tabs').getBoundingClientRect().top)]")
+    R.ok("[예습 영어] 읽기 시작을 누르면 읽기로 가고 탭 줄이 맨 위에 온다", at[0] == "#/read" and 0 <= at[1] <= 6, at)
+    R.check("[예습 영어] 예습 뒤의 읽기 화면: 전 타석의 표시와 머리", [n.halves(), n.head()], [o.halves(), o.head()])
+    # 언어를 바꾸면 예습을 새로 고른다
+    n.click('#tabs .tab[href="#/prep"]', 0.9); o.click('#tabs [data-tab="prep"]', 0.5)
+    a, b = state(n, o); R.check("[예습 영어] 읽기에 다녀와도 예습은 하던 데서 이어진다", a, b)
+    n.click('.seg button:has-text("스페인어")', 1.3); o.click('[data-setlang="es"]', 0.5)
+    a, b = state(n, o); R.check("[예습] 언어를 바꾸면 그 언어의 예습을 새로 고른다", a, b)
+    R.check("[예습] 언어를 바꾼 뒤의 문형", n.js(PTNS), o.js(PTNS))
+    before = len(n.reqs); R.ok("[예습] 탭과 언어를 오가는 동안 API를 다시 부르지 않는다", len(n.reqs) == len(o.reqs) == 5, [len(n.reqs), len(o.reqs)])
+    # 미리 넣어 둘 기록을 예전 화면에서 고른다: 이 경기에 나오는 말과 나오지 않는 말
+    keys = o.js("""(() => { const U = LEX.en.units, gu = gameUnits('en'); const inGame = [...gu.entries()].filter(([k]) => U[k].ko).sort((a, b) => b[1].n - a[1].n).map(x => x[0]);
+      const away = Object.keys(U).filter(k => U[k].ko && !gu.has(k)).sort((a, b) => U[b].f - U[a].f).slice(0, 4); return { inGame, away, all: [...gu.keys()] }; })()""")
+    n.close(); o.close()
+    # 지난번에 몰랐던 말이 있을 때: 이 경기에 나오는 것이 먼저, 이 경기에 나오지 않는 것은 말만 보인다
+    seed = {"lang": "en", "both": False, "read": [], "known": {"en": keys["inGame"][:3], "es": []}, "study": {"en": keys["inGame"][3:5] + keys["away"], "es": []}}
+    n, o = pair("지난번에 몰랐던 말", "#/prep", "?lang=en&tab=prep", seed=seed)
+    a, b = state(n, o)
+    R.check("[예습 지난번에 몰랐던 말] 첫 카드, 머리, 작은 진도", a, b)
+    seen, end = walk("지난번에 몰랐던 말", n, o, ["1", "2"])
+    R.ok("[예습 지난번에 몰랐던 말] 몰랐던 말이 먼저 나오고, 이 경기에 나오지 않는 말은 셋까지 말만 보인다",
+         seen[0][0].startswith("지난번에 몰랐던 말입니다. 이 경기에") and sum(1 for x in seen if "sent lone" in x[1] or "lone sent" in x[1]) == 3 and sum(1 for x in seen if x[0].endswith("이 경기에는 나오지 않습니다.")) == 3, [x[0] for x in seen[:6]])
+    n.shot("prep-5-away")
+    R.check("[예습 지난번에 몰랐던 말] 다 넘긴 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    n.close(); o.close()
+    # 예습할 말이 없을 때
+    seed = {"lang": "en", "both": False, "read": [], "known": {"en": keys["all"], "es": []}, "study": {"en": [], "es": []}}
+    n, o = pair("예습할 말이 없을 때", "#/prep", "?lang=en&tab=prep", seed=seed)
+    a, b = state(n, o)
+    R.check("[예습] 낯선 말이 없으면 바로 읽으라고 안내한다", a, b); print("    안내:", a[0]["sum"], a[0]["buttons"])
+    n.close(); o.close()
+    # 스페인어: 문형의 기초 낱말도 누를 수 있다
+    n, o = pair("스페인어", "?lang=es#/prep", "?lang=es&tab=prep")
+    a, b = state(n, o)
+    R.check("[예습 스페인어] 첫 카드, 머리, 작은 진도", a, b)
+    pa, pb = n.js(PTNS), o.js(PTNS)
+    R.check("[예습 스페인어] 이 경기의 문형", pa, pb)
+    print("    카드", len(a[0]["dots"]), "장 | 문형", len(pa["ptns"]) if pa else 0, "개 | 기초 낱말", sum(len(c[2]) for x in pa["ptns"] for c in x["row"] if c[0] == "L") if pa else 0)
+    do("스페인어", n, o, "show", "뜻 보기를 누르면")
+    do("스페인어", n, o, "s", "몰랐어요를 누르면")
+    if R.ok("[예습 스페인어] 문형에 기초 낱말이 있다", n.page.locator(".ptns .lt .b").count() > 0, n.page.locator(".ptns .lt .b").count()):
+        n.click(".ptns .lt .b", 0.6); o.click(".ptns .lt .b", 0.4)
+        R.check("[예습 스페인어] 문형의 기초 낱말을 누르면 뜻풀이 줄", n.js(PTNS), o.js(PTNS))
+    n.click(".ptns .ptr .u", 1.5); o.click(".ptns .ptr .u", 0.5)
+    R.check("[예습 스페인어] 문형의 말을 누르면: 뜻풀이 줄, 카드, 공부 기록", [n.js(PTNS), n.card(), store(n, "pbw3")], [o.js(PTNS), o.card(), store(o, "pbw2")])
+    cn, co = n.js(PREP)["cnt"], o.js(PREP)["cnt"]
+    print("    (알림) 지금 카드의 말을 문형에서 누른 직후의 카드 머리글:", "같다" if cn == co else "다르다", "| 새 화면:", cn, "| 예전 화면:", co)
+    for side in (n, o): side.js("document.activeElement.blur()")   # 초점이 문형의 말에 있으면 두 화면 모두 글쇠를 가로채지 않는다
+    walk("스페인어", n, o, ["1", "2", "2"])
+    R.check("[예습 스페인어] 다 넘긴 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    n.shot("prep-6-es"); n.close(); o.close()
+    # 두 언어 같이 보기
+    n, o = pair("두 언어", "?lang=en&both=1#/prep", "?lang=en&both=1&tab=prep")
+    a, b = state(n, o)
+    R.check("[예습 두 언어] 첫 카드, 머리, 문형", [a, n.js(PTNS)], [b, o.js(PTNS)])
+    n.click(".ptns .ptr .u", 1.5); o.click(".ptns .ptr .u", 0.5)
+    R.check("[예습 두 언어] 문형의 말을 누르면 카드에 다른 언어의 말도 나온다", n.card(), o.card())
+    n.close(); o.close()
+    # 좁은 화면
+    vp = dict(viewport=(390, 844), device_scale_factor=2)
+    n, o = pair("좁은 화면", "#/prep", "?lang=en&tab=prep", **vp)
+    w = n.js(OVER); R.ok("[예습 좁은 화면] 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    a, b = n.js(PREP), o.js(PREP); a.pop("keys"); b.pop("keys")   # 키보드 안내는 좁은 화면에서 감춘다(글은 같다)
+    R.check("[예습 좁은 화면] 첫 카드", a, b)
+    n.js("document.querySelector('.flash').scrollIntoView({block:'center'})"); time.sleep(0.3); n.shot("prep-7-narrow")
+    do("좁은 화면", n, o, "show", "뜻 보기를 누르면"); do("좁은 화면", n, o, "s", "몰랐어요를 누르면")
+    n.click(".ptns .ptr .u", 1.0); o.click(".ptns .ptr .u", 0.5)
+    R.check("[예습 좁은 화면] 문형의 말을 누르면 뜻풀이 줄이 먼저 나오고 카드는 아직 올라오지 않는다", [n.js(PTNS), n.js(SHEET)], [o.js(PTNS), o.js(SHEET)])
+    w = n.js(OVER); R.ok("[예습 좁은 화면] 누른 뒤에도 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    n.js("document.querySelector('.ptns').scrollIntoView({block:'start'})"); time.sleep(0.3); n.shot("prep-8-narrow-patterns"); n.close(); o.close()
+    # 키보드로 단추를 누른 뒤에도 이어서 넘길 수 있다
+    n = R.side(env.NEW + "#/prep", "새 화면(예습, 키보드)"); n.page.wait_for_selector(".prep .flash", timeout=WAIT); time.sleep(1.0)
+    n.page.locator('[data-prep="show"]').focus(); n.page.keyboard.press("Enter"); time.sleep(0.5)
+    f = n.js("[document.activeElement.className, !!document.querySelector('.flash .a')]")
+    R.ok("[예습 키보드] 단추를 Enter로 누르면 뜻이 보이고 초점이 카드에 남는다", f[0] == "flash" and f[1], f)
+    n.page.keyboard.press("1"); time.sleep(0.6); x = n.js(PREP)
+    R.ok("[예습 키보드] 이어서 1을 누르면 넘어간다", x["dots"][:2] == ["k", "cur"] and x["a"] is None, x["dots"][:3])
+    n.page.keyboard.press("Tab"); time.sleep(0.2)
+    R.ok("[예습 키보드] Tab을 누르면 카드 안의 첫 단추로 간다", n.js("document.activeElement.textContent") == "뜻 보기", n.js("document.activeElement.textContent"))
+    n.page.locator(".ptns .ptr .u").first.focus(); n.page.keyboard.press("1"); time.sleep(0.4); y = n.js(PREP)
+    R.ok("[예습 키보드] 문형의 말에 초점이 있을 때는 1을 눌러도 카드가 넘어가지 않는다", y["dots"] == x["dots"], y["dots"][:3])
+    for _ in range(12):   # 단추를 키보드로만 눌러 끝까지 간다
+        b = n.page.locator('.flash [data-prep="k"]')
+        if not b.count(): break
+        b.first.focus(); n.page.keyboard.press("Enter"); time.sleep(0.4)
+    f = n.js("[document.activeElement.className, (document.querySelector('.sum p') || {}).textContent || '']")
+    R.ok("[예습 키보드] 단추를 키보드로만 눌러 끝까지 가도 초점이 마친 안내의 상자에 남는다", f[0] == "sum" and f[1].startswith("예습 "), f)
+    n.page.keyboard.press("Tab"); time.sleep(0.2)
+    R.ok("[예습 키보드] 거기서 Tab을 누르면 읽기 시작 단추로 간다", n.js("document.activeElement.textContent") == "읽기 시작", n.js("document.activeElement.textContent"))
+    n.page.keyboard.press("Enter"); time.sleep(1.0)
+    R.ok("[예습 키보드] 읽기 시작을 Enter로 누르면 읽기로 간다", n.js("location.hash") == "#/read" and n.js("!!document.querySelector('.half')"), n.js("location.hash"))
+    n.close()
+    # 움직임
+    got = {}
+    for label, opts in [("줄임", dict(reduced_motion="reduce")), ("보통", dict(reduced_motion="no-preference"))]:
+        n = R.side(env.NEW + "#/prep", f"새 화면(예습, 움직임 {label})", **opts); n.page.wait_for_selector(".prep .flash", timeout=WAIT); time.sleep(1.2)
+        got[label] = n.js(FC, '[data-prep="k"]')
+        if label == "보통":
+            time.sleep(1.2); tl = n.js(BEATS, '[data-prep="k"]')
+            most = max(len(g) for _, g in tl); last = max((t for t, g in tl if g), default=0)
+            R.ok("[예습 움직임] 답했을 때 한 번에 움직이는 것이 셋을 넘지 않는다", most <= 3 and last <= 1000, f"가장 많을 때 {most}개, 끝난 때 {last}ms, 움직인 것 {sorted({x for _, g in tl for x in g})}")
+            steps = []
+            for t, g in tl:
+                if not steps or steps[-1][1] != g: steps.append((t, g))
+            print("      " + " → ".join(f"{t}ms {'+'.join(g) or '없음'}" for t, g in steps[:30]))
+        n.close()
+    R.ok("[예습 움직임] 줄임: 답하자마자 다음 카드가 다 보인다", got["줄임"]["op"] == 1 and got["줄임"]["running"] == 0, got["줄임"])
+    R.ok("[예습 움직임] 보통: 답한 직후에는 다음 카드가 들어오는 중이다", got["보통"]["op"] < 1 and got["보통"]["running"] > 0, got["보통"])
+
 def preview(R):
     """묶은 결과(저장소 밖의 폴더에 묶어 vite preview로 연 것, 4173번)를 예전 화면과 견준다"""
     env = R.env; base = env.PREVIEW
@@ -722,9 +924,14 @@ def preview(R):
     n.shot("preview-read")
     n.click('#tabs .tab[href="#/recap"]', 1.4); o.click('#tabs [data-tab="recap"]', 0.5)
     R.check("묶은 화면: 기사", n.js(RECAP), o.js(RECAP))
-    n.shot("preview-recap"); n.close(); o.close()
+    n.shot("preview-recap")
+    n.click('#tabs .tab[href="#/prep"]', 1.4); o.click('#tabs [data-tab="prep"]', 0.5)
+    R.check("묶은 화면: 예습의 첫 카드와 문형", [n.js(PREP), n.js(PTNS)], [o.js(PREP), o.js(PTNS)])
+    n.click('[data-prep="show"]', 0.6); o.click('[data-prep="show"]', 0.4); n.click('[data-prep="k"]', 1.2); o.click('[data-prep="k"]', 0.4)
+    R.check("묶은 화면: 예습에서 답한 뒤의 카드, 머리, 공부 기록", [n.js(PREP), n.head(), store(n, "pbw3")], [o.js(PREP), o.head(), store(o, "pbw2")])
+    n.shot("preview-prep"); n.close(); o.close()
 
-SECTIONS = {"en": en, "es": es, "both": both, "fail": fail, "narrow": narrow, "mid": mid, "keys": keys, "motion": motion, "beats": beats, "pick": pick, "recap": recap, "preview": preview}
+SECTIONS = {"en": en, "es": es, "both": both, "fail": fail, "narrow": narrow, "mid": mid, "keys": keys, "motion": motion, "beats": beats, "pick": pick, "recap": recap, "prep": prep, "preview": preview}
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
