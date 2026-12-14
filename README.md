@@ -1,5 +1,13 @@
 # mlbcorpus
 
+## 바로 열어 보기
+
+- Play-by-Word (React로 옮기는 중인 새 화면): https://thankful-water-09d84501e.4.azurestaticapps.net
+- 캡션의 표현 네트워크 (표현 995개, 움직이는 그림): https://jihoon42.github.io/mlbcorpus/talk-1130/09_network_interactive.html
+- 12월 14일 발표 슬라이드: docs/talk-1214/slides.pdf
+
+문장은 페이지에 저장되어 있지 않고 열 때마다 MLB Stats API에서 받아 옵니다.
+
 MLB Stats API로 구축하는 야구 텍스트 코퍼스. 홍익대 불문과 〈언어의미와정보〉 2026-2 팀 프로젝트의 데이터 파이프라인이다.
 
 같은 경기 하나에 붙는 세 겹의 영어 텍스트 — 공식 플레이 기록 문장, 하이라이트 캡션, MLB.com 리캡 기사 — 를 플레이 단위 구조 기록(박스스코어·플레이바이플레이·Statcast·승리확률)에 정렬해, 기사에서 "정보"인 부분과 "의미"인 부분의 경계를 데이터로 그리는 것이 목표다. 설계 배경은 `docs/`에 있다.
@@ -8,7 +16,7 @@ MLB Stats API로 구축하는 야구 텍스트 코퍼스. 홍익대 불문과 �
 - `docs/01-statsapi-findings.md` — API 실측: 엔드포인트, 응답 구조, 시즌별 커버리지, 접근 제약
 - `docs/02-schema.md` — 원본 캐시 레이아웃과 정규화 테이블 스키마, 장(章)별 의존 컬럼
 - `docs/dissect/` — 경기 하나를 세 register 로 정렬한 분석 보고서 (`mlbcorpus dissect` 출력)
-- `notebooks/mlb_playground.ipynb` — 팀원용 Colab 노트북. 설치 없이 경기 하나를 API에서 바로 받아 표·기사·그래프로 보고(1~6), 그 기사로 문장 분리·품사 태깅·표제어 추출·한국어 형태소 분석을 해 본다(7~9). 저장소 코드에 의존하지 않는 독립 실행형
+- `notebooks/mlb_playground.ipynb` — 팀원용 Colab 노트북. 설치 없이 경기 하나를 API에서 바로 받아 표·기사·그래프로 보고(1부터 6까지), 그 기사로 문장 분리·품사 태깅·표제어 추출·한국어 형태소 분석을 해 본다(7부터 9까지). 저장소 코드에 의존하지 않는 독립 실행형
 
 ## 요구 사항
 
