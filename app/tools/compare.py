@@ -5,15 +5,17 @@
     uv run --group web python app/tools/compare.py en keys    # 고른 것만
 
 MLB Stats API를 부른다. 한 번 돌릴 때 주소 다섯 개(그날의 경기 목록 하나, 경기 자료 넷)를 한 번씩이다. 사용자가 시켰을 때만 돌린다.
-응답은 이 프로세스의 메모리에만 두고 두 화면에 같은 것을 돌려준다. 그래서 화면을 여러 번 열어도 더 부르지 않는다.
+응답은 이 프로세스의 메모리에 두고 두 화면에 같은 것을 돌려준다. 그래서 화면을 여러 번 열어도 더 부르지 않는다.
+--cache에 저장소 밖의 폴더를 주면 받은 응답을 거기에도 두고, 다음에 돌릴 때 그것을 다시 쓴다. 이미 받아 둔 주소는 API를 부르지 않는다.
 다른 날짜는 부르지 않는다. pick은 지어낸 경기 목록(팀 이름도 가짜)을 돌려주고 그 경기의 자료는 막는다.
-문장은 파일로 쓰지 않고 찍지도 않는다. 다른 곳이 있으면 자리와 짧은 값(표현, 상태, 숫자)만 찍는다.
---shots에 저장소 밖의 폴더를 주면 화면 그림을 남긴다. 그림에는 실제 문장이 보이니 저장소 안의 폴더는 받지 않는다.
+문장은 찍지 않는다. 다른 곳이 있으면 자리와 짧은 값(표현, 상태, 숫자)만 찍는다. 파일로도 쓰지 않는다(--cache와 --shots를 줬을 때만 그 폴더에 쓴다).
+--shots에 저장소 밖의 폴더를 주면 화면 그림을 남긴다. 받아 둔 응답과 그림에는 실제 문장이 있으니 저장소 안의 폴더는 받지 않는다.
 
 고르는 이름: en(영어 전 과정과 탭), es(스페인어), both(두 언어 같이 보기), fail(API 실패와 부르지 않는 화면), narrow(좁은 화면),
 mid(중간 너비), keys(키보드), motion(움직임 줄이기), beats(한 번에 움직이는 것의 수), pick(날짜와 경기 고르기),
-preview(묶은 결과. npm run build 뒤 npm run preview를 켜 두고 이름을 적었을 때만 돈다)."""
-import argparse, functools, http.server, json, sys, threading, time
+preview(묶은 결과. 이름을 적었을 때만 돈다. app/dist는 올려 둔 묶음이라 건드리지 않고 저장소 밖의 폴더에 묶는다:
+`npx vite build --outDir <폴더> --emptyOutDir` 뒤 `npx vite preview --outDir <폴더>`를 켜 둔다)."""
+import argparse, functools, hashlib, http.server, json, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -194,7 +196,7 @@ def en(R):
         n.click(f'#tabs .tab:has-text("{name}")', 0.7)
         txt = n.page.locator(".soon").inner_text().replace("\n", " | ")
         sel_tab = n.js("[...document.querySelectorAll('#tabs .tab[aria-selected=true]')].map(t => t.textContent)")
-        R.ok(f"{name}: 탭과 안내 카드", "옮기는 중입니다. 지금은 예전 화면(web/index.html)에서 됩니다." in txt and n.js("location.hash") == "#/" + rid and len(sel_tab) == 1 and name in sel_tab[0], "mini: " + n.js(MINI))
+        R.ok(f"{name}: 탭과 안내 카드", "옮기는 중입니다. 지금은 읽기 화면에서 이 경기를 읽을 수 있습니다." in txt and "web/index.html" not in txt and n.js("location.hash") == "#/" + rid and len(sel_tab) == 1 and name in sel_tab[0], "mini: " + n.js(MINI))
         n.shot("soon-" + rid)
     n.click('#tabs .tab:has-text("읽기")', 0.9)
     o.click('#tabs [data-tab="quiz"]', 0.5); o.click('#tabs [data-tab="read"]', 0.6)   # 예전 화면도 탭을 다녀와서 전부 다시 그리게 한다
@@ -533,7 +535,7 @@ def pick(R):
     n.close(); o.close()
 
 def preview(R):
-    """묶은 결과(npm run build 뒤 npm run preview, 4173번)를 예전 화면과 견준다"""
+    """묶은 결과(저장소 밖의 폴더에 묶어 vite preview로 연 것, 4173번)를 예전 화면과 견준다"""
     env = R.env; base = env.PREVIEW
     h = R.side(base, "묶은 화면(첫 화면)", block=True); time.sleep(1.5)
     fonts = h.js("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/\"/g, '') + ' ' + f.weight).filter((v, i, a) => a.indexOf(v) === i).sort()")
@@ -564,15 +566,23 @@ def main():
     ap.add_argument("--new", default="http://localhost:5173/", help="새 화면의 주소 (npm run dev)")
     ap.add_argument("--preview", default="http://localhost:4173/", help="묶은 화면의 주소 (npm run preview)")
     ap.add_argument("--shots", help="화면 그림을 남길 폴더. 저장소 밖이어야 한다")
+    ap.add_argument("--cache", help="받은 응답을 두고 다시 쓸 폴더. 저장소 밖이어야 한다")
     a = ap.parse_args()
     names = a.sections or [k for k in SECTIONS if k != "preview"]
     bad = [n for n in names if n not in SECTIONS]
     if bad: sys.exit(f"모르는 이름: {bad}. 고를 수 있는 것: {list(SECTIONS)}")
     env = Env()
     env.NEW, env.PREVIEW, env.OUT, env.cache, env.real = a.new, a.preview, None, {}, []
-    if a.shots:
-        env.OUT = Path(a.shots).expanduser().resolve()
-        if env.OUT == ROOT or ROOT in env.OUT.parents: sys.exit("화면 그림에는 실제 문장이 보입니다. --shots에는 저장소 밖의 폴더를 주세요.")
+    def outside(arg, name):   # 실제 문장이 든 것은 저장소 밖에만 둔다
+        d = Path(arg).expanduser().resolve()
+        if d == ROOT or ROOT in d.parents: sys.exit(f"실제 문장이 들어갑니다. {name}에는 저장소 밖의 폴더를 주세요.")
+        return d
+    if a.shots: env.OUT = outside(a.shots, "--shots")
+    keep = outside(a.cache, "--cache") if a.cache else None
+    if keep:
+        keep.mkdir(parents=True, exist_ok=True)
+        index = json.loads((keep / "index.json").read_text(encoding="utf-8")) if (keep / "index.json").exists() else {}
+        for url, (st, name) in index.items(): env.cache[url] = (st, (keep / name).read_bytes())
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT / "web")))   # 예전 화면은 여기서 잠깐 띄운다
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     env.OLD = f"http://127.0.0.1:{httpd.server_address[1]}/index.html"
@@ -581,6 +591,10 @@ def main():
         if url not in env.cache:
             r = route.fetch()
             env.cache[url] = (r.status, r.body()); env.real.append(url)
+            if keep:
+                name = hashlib.sha1(url.encode()).hexdigest()[:16] + ".json"
+                (keep / name).write_bytes(env.cache[url][1]); index[url] = [r.status, name]
+                (keep / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
         st, body = env.cache[url]
         route.fulfill(status=st, headers={"content-type": "application/json;charset=UTF-8", "access-control-allow-origin": "*"}, body=body)
     env.handle = handle

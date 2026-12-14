@@ -24,6 +24,7 @@ notebooks/_*.png
 # Claude 데스크톱 앱이 만든 폴더
 Claude outputs/
 node_modules/
+dist-next/
 
 # 저장소에 올리지 않는 폴더와 파일
 gemini-review/

@@ -73,7 +73,7 @@ export default function Home() {
             </li>
           ))}
         </ul>
-        <p className="lead">옮기는 중인 화면은 예전 화면(web/index.html)에서 됩니다.</p>
+        <p className="lead">옮기는 중인 화면은 하나씩 옮겨 채웁니다.</p>
       </motion.section>
     </main>
   );

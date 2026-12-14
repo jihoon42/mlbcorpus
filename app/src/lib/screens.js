@@ -12,4 +12,5 @@ export const SCREENS = [
   { id: "rel", name: "맞대결", note: "캡션에서 선수와 선수를 동사로 잇는다", done: false,
     desc: "선수 한 명을 가운데 두고, 캡션에서 그 선수에게 무언가를 한 선수와 그 선수가 무언가를 한 선수를 동사와 함께 잇습니다." },
 ];
-export const OLD_SCREEN = "지금은 예전 화면(web/index.html)에서 됩니다.";
+/* 아직 옮기지 않은 화면의 안내에 붙이는 말. 올려 둔 페이지에서는 예전 화면을 열 수 없어서 읽기 화면을 가리킨다 */
+export const MEANWHILE = "지금은 읽기 화면에서 이 경기를 읽을 수 있습니다.";

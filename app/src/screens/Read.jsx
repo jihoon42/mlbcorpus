@@ -7,7 +7,6 @@ import { ensureDate, loadDate, loadGame, capText } from "../lib/game.js";
 import { ansText } from "../lib/progress.js";
 import { useVersion, useSnap } from "../lib/hooks.js";
 import { doneHalf, review, showAnswer, setLang, setBoth, setDate } from "../lib/actions.js";
-import { OLD_SCREEN } from "../lib/screens.js";
 import Sent from "../components/Sent.jsx";
 import GameHead from "../components/GameHead.jsx";
 import CardPanel from "../components/Card.jsx";
@@ -125,7 +124,7 @@ const Reading = memo(function Reading({ g, lang: l, both }) {
           <HalfEnd hk={h.key} lang={l} />
         </section>
       ))}
-      <div className="next"><p>마지막 타석까지 왔습니다. 이 경기의 문장으로 만든 문제는 옮기는 중입니다. {OLD_SCREEN}</p></div>
+      <div className="next"><p>마지막 타석까지 왔습니다. 이 경기의 문장으로 만든 문제는 옮기는 중입니다.</p></div>
     </div>
   );
 });
