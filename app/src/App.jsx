@@ -4,12 +4,14 @@ import { useRoute, href } from "./lib/route.js";
 import Home from "./screens/Home.jsx";
 import Read from "./screens/Read.jsx";
 import Soon from "./screens/Soon.jsx";
+import { useReduced } from "./lib/motion.js";
 
 /* 뼈대: 머리, 화면 하나, 발. 화면 전환은 주소의 hash로 한다.
    "#/"가 첫 화면, "#/read"가 읽기이고 나머지(prep, quiz, recap, rel)는 아직 자리만 있다 */
 export default function App() {
   const route = useRoute();
   useEffect(() => { window.scrollTo(0, 0); }, [route]);   // 화면을 바꾸면 맨 위에서 시작한다
+  useReduced();   // 움직임을 줄이라는 설정이 바뀌면 다시 그린다 (lib/motion.js)
   return (
     <MotionConfig reducedMotion="user">
       <div className="wrap">

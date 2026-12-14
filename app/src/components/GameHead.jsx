@@ -3,6 +3,7 @@ import { LANG } from "../lib/consts.js";
 import { state } from "../lib/state.js";
 import { counts, cover } from "../lib/progress.js";
 import Num from "./Num.jsx";
+import { reduced, tr } from "../lib/motion.js";
 
 const ease = [0.2, 0.7, 0.2, 1];
 
@@ -12,14 +13,14 @@ export default function GameHead() {
   const g = state.g, l = state.lang;
   const c = counts(l);
   const cv = cover(l), n = c.n || 1, pct = x => (100 * x / n).toFixed(1), has = new Set(g.halves.map(h => h.key));
-  const jump = key => { const s = document.getElementById("h-" + key); if (s) s.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  const jump = key => { const s = document.getElementById("h-" + key); if (s) s.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }); };
   const cell = (v, key) => {
     if (!has.has(key)) return <td className="x" key={key}>x</td>;
     const rd = state.read.has(key);
     return <td key={key}><button type="button" className={rd ? "rd" : undefined} data-jump={key} onClick={() => jump(key)} title={`${key.slice(0, -1)}회${key.endsWith("T") ? "초" : "말"}${rd ? ", 읽음" : ""}`}>{v ?? 0}</button></td>;
   };
   /* 막대는 표현의 표시와 카드가 먼저 움직인 뒤에 따라 움직인다 */
-  const grow = { duration: 0.4, delay: 0.25, ease };
+  const grow = tr({ duration: 0.4, delay: 0.25, ease });
   return (
     <div className="ghead" id="ghead">
       <div className="gsc">

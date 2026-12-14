@@ -61,3 +61,8 @@ a{color:inherit}
   .tab{padding:11px 7px 8px;gap:5px;font-size:.92rem}
   .tabs .sep{margin:11px 2px}
 }
+
+/* 움직임을 줄이라는 설정이면 CSS의 움직임을 모두 끈다. motion으로 만든 움직임은 lib/motion.js가 끈다 */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important}
+}

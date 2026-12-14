@@ -3,17 +3,20 @@ import { href } from "../lib/route.js";
 import { FOUR, THREE, ONE_SENTENCE } from "../lib/home.js";
 import { SCREENS } from "../lib/screens.js";
 import FlipCard from "../components/FlipCard.jsx";
+import { useReduced, tr } from "../lib/motion.js";
 
 const ease = [0.2, 0.7, 0.2, 1];
 const rise = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition: { duration: 0.36, ease } } };
-/* 아래 구역은 화면에 들어올 때 한 번 떠오른다 */
-const inView = { initial: "hidden", whileInView: "show", viewport: { once: true, margin: "-70px" } };
 
 export default function Home() {
+  /* 움직임을 줄이라는 설정이면 떠오르는 것 없이 처음부터 다 보인다 */
+  const still = useReduced(), first = still ? false : "hidden";
+  /* 아래 구역은 화면에 들어올 때 한 번 떠오른다 */
+  const inView = still ? { initial: false } : { initial: "hidden", whileInView: "show", viewport: { once: true, margin: "-70px" } };
   return (
     <main className="home">
       {/* 처음 들어올 때 제목, 한 문장, 단추가 차례로 떠오르고 그 뒤에 카드가 한 장씩 떠오른다 */}
-      <motion.section className="hero" initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.1 } } }}>
+      <motion.section className="hero" initial={first} animate="show" variants={{ show: { transition: tr({ staggerChildren: 0.1 }) } }}>
         <motion.div variants={rise}>
           <p className="wip">12월 14일, React로 옮기는 중</p>
           <h1>Play-by-Word</h1>
@@ -29,7 +32,7 @@ export default function Home() {
         <p className="kicker">그날 아침</p>
         <h2>아는 단어인데도 사전을 다시 찾았습니다</h2>
         <p className="lead">카드를 누르거나 마우스를 올리면 그 말이 경기 글에서 어떻게 쓰이는지 나옵니다.</p>
-        <motion.ul className="four" initial="hidden" animate="show" variants={{ show: { transition: { delayChildren: 0.42, staggerChildren: 0.14 } } }}>
+        <motion.ul className="four" initial={first} animate="show" variants={{ show: { transition: tr({ delayChildren: 0.42, staggerChildren: 0.14 }) } }}>
           {FOUR.map(w => <motion.li key={w.key} variants={rise}><FlipCard w={w} /></motion.li>)}
         </motion.ul>
       </section>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion } from "motion/react";
+import { tr } from "../lib/motion.js";
 
 /* 그날의 말 한 장. 누르거나 마우스를 올리면 뒤집힌다.
    앞면은 사전의 뜻으로 잘못 읽은 그림, 뒷면은 실제 장면과 야구 글에서의 쓰임이다 */
@@ -11,7 +12,7 @@ export default function FlipCard({ w }) {
   return (
     <button type="button" className="flip" aria-pressed={flipped} onClick={press}
       onPointerEnter={e => { if (e.pointerType === "mouse") setHover(true); }} onPointerLeave={() => setHover(false)}>
-      <motion.span className="flip-in" initial={false} animate={{ rotateY: flipped ? 180 : 0 }} transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}>
+      <motion.span className="flip-in" initial={false} animate={{ rotateY: flipped ? 180 : 0 }} transition={tr({ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] })}>
         <span className="face front" aria-hidden={flipped}>
           <img src={w.front} alt="" width="1200" height="800" />
           <span className="fw" lang="en">{w.word}</span>

@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { href } from "../lib/route.js";
 import { SCREENS, OLD_SCREEN } from "../lib/screens.js";
 import Tabs from "../components/Tabs.jsx";
+import { tr } from "../lib/motion.js";
 
 /* 아직 옮기지 않은 화면의 자리. 탭과 안내 카드만 둔다 */
 export default function Soon({ route }) {
@@ -9,7 +10,7 @@ export default function Soon({ route }) {
   return (
     <main>
       <Tabs route={route} />
-      <motion.section className="soon" key={route} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.2, 0.7, 0.2, 1] }}>
+      <motion.section className="soon" key={route} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={tr({ duration: 0.3, ease: [0.2, 0.7, 0.2, 1] })}>
         <p className="kicker">옮기는 중</p>
         <h2>{s ? s.name : "이 화면"}</h2>
         {s && <p className="what">{s.desc}</p>}

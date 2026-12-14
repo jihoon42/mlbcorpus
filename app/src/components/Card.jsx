@@ -5,13 +5,14 @@ import { cardData, idleData } from "../lib/card.js";
 import { useVersion } from "../lib/hooks.js";
 import { select, closeCard, mark } from "../lib/actions.js";
 import { focusWord, focusCard } from "./keys.js";
+import { tr } from "../lib/motion.js";
 
 const ease = [0.2, 0.7, 0.2, 1];
 const ST = { known: "아는 말", study: "공부할 말", new: "아직 안 본 말" };
 /* 카드 안의 차례: 카드가 들어오고(0.28초), 장면 막대가 0에서 자라고, 그다음에 말의 자리의 말이 세로부터 하나씩 나타난다.
    한 번에 움직이는 것이 셋을 넘지 않게 간격을 두었다 */
 const BAR = { duration: 0.4, delay: 0.12, ease };
-const chipAt = order => ({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.2, delay: 0.42 + order * 0.07 } });
+const chipAt = order => ({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: tr({ duration: 0.2, delay: 0.42 + order * 0.07 }) });
 
 /* 키보드로 누른 단추인지. Enter나 스페이스로 누르면 click의 detail이 0이다 */
 const byKey = e => e.detail === 0;
@@ -64,7 +65,7 @@ function Place({ d }) {
 function Entry({ d }) {
   const from = narrow() ? { y: 48, opacity: 0 } : { x: 40, opacity: 0 };
   return (
-    <motion.div className="card-in" initial={from} animate={{ x: 0, y: 0, opacity: 1 }} transition={{ duration: 0.28, ease }}>
+    <motion.div className="card-in" initial={from} animate={{ x: 0, y: 0, opacity: 1 }} transition={tr({ duration: 0.28, ease })}>
       <button type="button" className="close" onClick={e => { const kb = byKey(e); closeCard(); if (kb) focusWord(); }}>닫기</button>
       <h2 lang={d.l}>{d.name}</h2>
       <div className="tagline">
@@ -80,7 +81,7 @@ function Entry({ d }) {
           {d.evs.map(e => (
             <div className="barx" key={e.name}>
               <span>{e.name}</span>
-              <span className="track"><motion.i initial={{ width: 0 }} animate={{ width: e.pct + "%" }} transition={BAR} /></span>
+              <span className="track"><motion.i initial={{ width: 0 }} animate={{ width: e.pct + "%" }} transition={tr(BAR)} /></span>
               <b>{e.pct}%</b>
             </div>
           ))}
@@ -102,7 +103,7 @@ function Entry({ d }) {
 function Idle() {
   const d = idleData();
   return (
-    <motion.div className="card-in" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+    <motion.div className="card-in" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tr({ duration: 0.2 })}>
       <h3 className="nb">공부할 말 {d.n}개</h3>
       {d.n ? (
         <>

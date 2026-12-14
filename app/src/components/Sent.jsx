@@ -6,6 +6,7 @@ import { state, statusOf } from "../lib/state.js";
 import { tagged, shortKo, hint } from "../lib/tag.js";
 import { useSnap } from "../lib/hooks.js";
 import { lookup, basic, select } from "../lib/actions.js";
+import { tr } from "../lib/motion.js";
 
 const onKey = act => e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } };
 
@@ -35,7 +36,7 @@ function Plain({ seg, lang, sKey }) {
 function Gloss({ sKey }) {
   useSnap(() => (state.gl[sKey] || []).length);
   const list = state.gl[sKey] || [];
-  const anim = { initial: { opacity: 0, y: -4 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.2 } };
+  const anim = { initial: { opacity: 0, y: -4 }, animate: { opacity: 1, y: 0 }, transition: tr({ duration: 0.2 }) };
   return (
     <div className="gls" data-g={sKey}>
       {list.map(e => {
