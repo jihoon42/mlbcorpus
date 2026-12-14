@@ -7,6 +7,7 @@ import { capText } from "../lib/game.js";
 import { ansText } from "../lib/progress.js";
 import { useVersion, useSnap } from "../lib/hooks.js";
 import { doneHalf, review, showAnswer } from "../lib/actions.js";
+import { go } from "../lib/route.js";
 import Sent from "../components/Sent.jsx";
 
 /* 읽기 화면의 읽는 자리. 경기 고르기, 경기 머리, 탭, 사전 카드는 틀(Game.jsx)이 그린다 */
@@ -82,7 +83,7 @@ export const Reading = memo(function Reading({ g, lang: l, both }) {
           <HalfEnd hk={h.key} lang={l} />
         </section>
       ))}
-      <div className="next"><p>마지막 타석까지 왔습니다. 이 경기의 문장으로 만든 문제는 옮기는 중입니다.</p></div>
+      <div className="next"><p>마지막 타석까지 왔습니다. 이 경기의 문장으로 만든 문제를 풀어 보세요.</p><button type="button" className="btn" onClick={() => go("quiz", "top")}>문제 풀기</button></div>
     </div>
   );
 });

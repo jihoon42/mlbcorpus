@@ -13,7 +13,7 @@ MLB Stats API를 부른다. 한 번 돌릴 때 주소 다섯 개(그날의 경�
 
 고르는 이름: en(영어 전 과정과 탭), es(스페인어), both(두 언어 같이 보기), fail(API 실패와 부르지 않는 화면), narrow(좁은 화면),
 mid(중간 너비), keys(키보드), motion(움직임 줄이기), beats(한 번에 움직이는 것의 수), pick(날짜와 경기 고르기),
-recap(기사 화면), prep(예습 화면),
+recap(기사 화면), prep(예습 화면), quiz(문제 화면),
 preview(묶은 결과. 이름을 적었을 때만 돈다. app/dist는 올려 둔 묶음이라 건드리지 않고 저장소 밖의 폴더에 묶는다:
 `npx vite build --outDir <폴더> --emptyOutDir` 뒤 `npx vite preview --outDir <폴더>`를 켜 둔다)."""
 import argparse, functools, hashlib, http.server, json, sys, threading, time
@@ -56,7 +56,7 @@ TABS_N = "[...document.querySelectorAll('#tabs .tab')].map(t => [[...t.childNode
 TABS_O = "[...document.querySelectorAll('#tabs .tab')].map(t => [t.textContent, t.getAttribute('aria-selected')])"
 MINI = "(document.querySelector('#mini') || {}).textContent || ''"
 TABS = [("예습", "prep"), ("문제", "quiz"), ("기사", "recap"), ("맞대결", "rel")]
-PORTED = {"recap": ".recap", "prep": ".prep"}   # 옮긴 화면과 그 화면의 뿌리. 화면을 옮길 때마다 여기에 더한다
+PORTED = {"recap": ".recap", "prep": ".prep", "quiz": ".quiz"}   # 옮긴 화면과 그 화면의 뿌리. 화면을 옮길 때마다 여기에 더한다
 TODO = [t for t in TABS if t[1] not in PORTED]
 store = lambda side, key: {k: v for k, v in side.js(f"JSON.parse(localStorage.getItem('{key}'))").items() if k != "lang"}   # 공부 기록. lang은 여는 방법이 달라서 뺀다
 
@@ -451,7 +451,7 @@ def motion(R):
 
 BEATS = """async sel => {
   const groupOf = el => el.closest('.gls') ? 'gloss' : el.matches('.u') ? 'word' : el.matches('.card-in') ? 'card' : el.closest('.barx') ? 'bars' : el.closest('.meter') ? 'meter' : el.closest('#mini') ? 'mini'
-    : el.matches('.chip') ? 'chip:' + el.dataset.chip : el.closest('.flash, .sum') ? 'flash' : el.matches('.rise') ? 'rise:' + [...el.parentElement.children].indexOf(el) : el.matches('.pill') ? 'pill' : el.closest('.line') ? 'cell' : el.closest('.hend') ? 'hend' : 'other:' + el.className;
+    : el.matches('.chip') ? 'chip:' + el.dataset.chip : el.closest('.flash, .sum') ? 'flash' : el.closest('.quiz') ? 'quiz' : el.matches('.rise') ? 'rise:' + [...el.parentElement.children].indexOf(el) : el.matches('.pill') ? 'pill' : el.closest('.line') ? 'cell' : el.closest('.hend') ? 'hend' : 'other:' + el.className;
   const w = e => e.getBoundingClientRect().width, watch = () => [...document.querySelectorAll('#card .barx i, .meter .bar i')];
   const lastW = new Map(), out = [], t0 = performance.now();
   document.querySelector(sel).click();
@@ -904,6 +904,187 @@ def prep(R):
     R.ok("[예습 움직임] 줄임: 답하자마자 다음 카드가 다 보인다", got["줄임"]["op"] == 1 and got["줄임"]["running"] == 0, got["줄임"])
     R.ok("[예습 움직임] 보통: 답한 직후에는 다음 카드가 들어오는 중이다", got["보통"]["op"] < 1 and got["보통"]["running"] > 0, got["보통"])
 
+QUIZ = """() => {
+  const norm = s => (s == null ? null : s.replace(/\\s+/g, " ").trim()), t = (r, s) => { const n = r.querySelector(s); return n ? norm(n.textContent) : null; };
+  const v = document.querySelector(".quiz") || document.querySelector("#view");
+  return { lead: t(v, ".lead"), note: [...v.children].filter(c => c.matches("p.note")).map(c => norm(c.textContent)),
+    qs: [...v.querySelectorAll(".q")].map(d => { const st = d.querySelector(".sent"), fb = d.querySelector(".fb"), bu = d.querySelector(".built"), lk = d.querySelector(".fb .lk");
+      return { meta: t(d, ".meta"), cue: t(d, ".cue"), cueB: [...d.querySelectorAll(".cue b")].map(b => b.textContent),
+        sent: st ? { lang: st.lang, text: st.textContent, blank: st.querySelectorAll(".blank").length, marks: [...st.querySelectorAll(".tgt")].map(m => m.textContent) } : null,
+        opts: [...d.querySelectorAll(".opt")].map(b => [b.textContent, b.dataset.q, b.dataset.o, ["ko", "right", "wrong"].filter(c => b.classList.contains(c)).join(" "), b.disabled]),
+        fb: fb ? { cls: [...fb.classList].sort().join(" "), text: norm(fb.textContent), langs: [...fb.querySelectorAll("[lang]")].map(x => [x.lang, x.textContent]), chip: lk ? lk.dataset.chip : null } : null,
+        built: bu ? { cls: [...bu.classList].sort().join(" "), chunks: [...bu.querySelectorAll(".chunk")].map(b => [b.textContent, b.dataset.oi, b.disabled, b.lang]), ph: t(bu, ".ph") } : null,
+        pool: d.querySelector(".pool") ? [...d.querySelectorAll(".pool .chunk")].map(b => [b.textContent, b.dataset.oi, b.classList.contains("used"), b.disabled, b.lang]) : null }; }),
+    next: v.querySelector(".next") ? { p: t(v, ".next p"), buttons: [...v.querySelectorAll(".next button")].map(b => [b.textContent, b.classList.contains("ghost")]) } : null };
+}"""
+QCLICK = "([n, sel]) => { const v = document.querySelector('.quiz') || document.querySelector('#view'); v.querySelectorAll('.q')[n].querySelector(sel).click(); }"
+QFB = """async ([n, k]) => { const v = document.querySelector('.quiz'); v.querySelectorAll('.q')[n].querySelectorAll('.opt')[k].click(); await new Promise(r => setTimeout(r, 70));
+  const c = v.querySelectorAll('.q')[n].querySelector('.fb'); return { op: Math.round(100 * +getComputedStyle(c).opacity) / 100, running: document.getAnimations().length }; }"""
+
+def quiz(R):
+    """문제 화면. 같은 경기와 같은 공부 기록이면 예전 화면과 같은 문제가 같은 차례로 나오는지, 답했을 때의 표시와 기록이 같은지 견준다"""
+    env = R.env
+    def pair(label, qn, qo, seed=None, **kw):
+        mk = lambda key: SEED.format(key=key, val=json.dumps(seed)) if seed else None
+        n = R.side(env.NEW + qn, f"새 화면(문제, {label})", init=mk("pbw3"), **kw); n.page.wait_for_selector(".quiz .q, .quiz .note", timeout=WAIT); time.sleep(1.2)
+        o = R.side(env.OLD + qo, f"예전 화면(문제, {label})", init=mk("pbw2"), **kw); o.page.wait_for_selector("#view .q, #view .note", timeout=WAIT); time.sleep(0.5)
+        return n, o
+    def state(n, o): return [n.js(QUIZ), n.head(), n.js(MINI)], [o.js(QUIZ), o.head(), o.js(MINI)]
+    def tap(n, o, q, sel, settle=0.9):   # 두 화면에서 같은 문제의 같은 것을 누른다
+        n.js(QCLICK, [q, sel]); time.sleep(settle); o.js(QCLICK, [q, sel]); time.sleep(0.3)
+    def solve(tag, n, o, wrong=()):   # 처음부터 끝까지 푼다. wrong에 든 번호는 틀리게 답한다. 순서 맞추기는 첫째는 맞게, 둘째는 거꾸로 놓는다
+        qs = o.js("state.quiz.qs.map(q => q.type === 'order' ? { at: q.at.length } : { answer: q.answer, opts: q.opts })")
+        orders = 0
+        for i, q in enumerate(qs):
+            if "at" in q:
+                orders += 1; idx = list(range(q["at"]))
+                if orders == 1:   # 둘을 놓았다가 하나를 빼 본 다음 차례대로 놓는다
+                    tap(n, o, i, '.pool .chunk[data-oi="1"]', 0.4); tap(n, o, i, '.pool .chunk[data-oi="0"]', 0.4)
+                    a, b = state(n, o); R.check(f"[문제 {tag}] {i + 1}번 순서 맞추기: 말 둘을 놓으면", a, b)
+                    tap(n, o, i, '.built .chunk[data-oi="1"]', 0.4)
+                    a, b = state(n, o); R.check(f"[문제 {tag}] {i + 1}번 순서 맞추기: 놓인 말을 누르면 빠진다", a, b)
+                    idx = idx[1:]
+                else: idx = idx[::-1]
+                for k in idx: tap(n, o, i, f'.pool .chunk[data-oi="{k}"]', 0.35)
+                time.sleep(0.6)
+            else:
+                want = q["answer"] if i not in wrong else next(x for x in q["opts"] if x != q["answer"])
+                k = q["opts"].index(want)
+                tap(n, o, i, f".opts .opt:nth-child({k + 1})")
+            a, b = state(n, o)
+            R.check(f"[문제 {tag}] {i + 1}번을 답한 뒤: 문제 전체, 머리, 작은 진도", a, b)
+        return qs
+    # 영어, 기록이 비어 있을 때
+    n, o = pair("영어", "#/quiz", "?lang=en&tab=quiz")
+    R.check("[문제 영어] 부르는 주소와 횟수", sorted(n.reqs), sorted(o.reqs))
+    a, b = state(n, o)
+    R.check("[문제 영어] 처음: 문제의 차례, 문장, 보기의 차례, 머리, 작은 진도", a, b)
+    R.check("[문제 영어] 탭과 고른 말이 없을 때의 카드", [n.js(TABS_N), n.card()], [o.js(TABS_O), o.card()])
+    kinds = ["순서" if x["pool"] is not None else "빈칸" if x["sent"]["blank"] else "뜻" for x in a[0]["qs"]]
+    print("    문제", len(kinds), "개:", kinds, "|", a[0]["note"])
+    R.ok("[문제 영어] 세 가지 문제가 다 나오고 다섯째와 마지막이 순서 맞추기다", {"순서", "빈칸", "뜻"} <= set(kinds) and kinds[4] == "순서" and kinds[-1] == "순서", kinds)
+    n.shot("quiz-1-first")
+    qs = solve("영어", n, o, wrong=(1, 3))
+    R.check("[문제 영어] 다 푼 뒤의 공부 기록 (새 pbw3 = 예전 pbw2)", store(n, "pbw3"), store(o, "pbw2"))
+    end = n.js(QUIZ)
+    R.ok("[문제 영어] 다 풀면 결과와 단추 둘이 나온다", end["next"] is not None and [x[0] for x in end["next"]["buttons"]] == ["기사 읽기", "다른 문제 풀기"] and not end["note"], end["next"])
+    print("    결과:", end["next"]["p"] if end["next"] else None)
+    n.js("document.querySelector('.quiz .next').scrollIntoView({block:'center'})"); time.sleep(0.3); n.shot("quiz-2-done")
+    # 쓰임 더 보기
+    first = next(i for i, q in enumerate(qs) if "answer" in q)
+    tap(n, o, first, ".fb .lk", 1.6)
+    R.check("[문제 영어] 쓰임 더 보기를 누르면 그 말의 카드가 열린다", [n.card(), n.js(QUIZ)], [o.card(), o.js(QUIZ)])
+    n.js("window.scrollTo(0, 0)"); time.sleep(0.2); n.shot("quiz-3-card")
+    # 다른 문제 풀기: 공부 기록이 바뀌었으니 다른 문제가 나온다
+    n.click('.quiz .next [data-quiz="again"]', 1.3); o.click('#view [data-quiz="again"]', 0.6)
+    a, b = state(n, o)
+    R.check("[문제 영어] 다른 문제 풀기를 누르면 새 문제: 문제 전체, 머리", a, b)
+    at = n.js("[location.hash, Math.round(document.querySelector('#tabs').getBoundingClientRect().top)]")
+    R.ok("[문제 영어] 다른 문제 풀기를 누르면 탭 줄이 맨 위에 온다", at[0] == "#/quiz" and 0 <= at[1] <= 6, at)
+    R.ok("[문제 영어] 새 문제는 처음 것과 다르고 아직 풀지 않았다", [x["meta"] for x in a[0]["qs"]] != [x["meta"] for x in end["qs"]] and all(x["fb"] is None for x in a[0]["qs"]), [x["meta"] for x in a[0]["qs"]][:3])
+    study = sum(1 for x in a[0]["qs"] if x["meta"].endswith("공부할 말"))
+    R.ok("[문제 영어] 틀린 말이 공부할 말로 먼저 나온다", study >= 2 and all(x["meta"].endswith("공부할 말") for x in a[0]["qs"][:2]), [x["meta"] for x in a[0]["qs"][:4]])
+    solve("영어, 둘째 묶음", n, o, wrong=(0,))
+    R.check("[문제 영어] 둘째 묶음을 다 푼 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    # 기사 읽기
+    n.click('.quiz .next .btn:has-text("기사 읽기")', 1.4); o.click('#view .next [data-tab="recap"]', 0.6)
+    at = n.js("[location.hash, Math.round(document.querySelector('#tabs').getBoundingClientRect().top), !!document.querySelector('.recap')]")
+    R.ok("[문제 영어] 기사 읽기를 누르면 기사로 가고 탭 줄이 맨 위에 온다", at[0] == "#/recap" and 0 <= at[1] <= 6 and at[2], at)
+    R.check("[문제 영어] 문제를 푼 뒤의 기사: 표현의 표시와 안내 글", n.js(RECAP), o.js(RECAP))
+    # 탭을 다녀와도 풀던 문제가 그대로다. 언어를 바꾸면 새로 만든다
+    n.click('#tabs .tab[href="#/quiz"]', 1.0); o.click('#tabs [data-tab="quiz"]', 0.5)
+    a, b = state(n, o); R.check("[문제 영어] 기사에 다녀와도 푼 문제가 그대로다", a, b)
+    n.click('.seg button:has-text("스페인어")', 1.3); o.click('[data-setlang="es"]', 0.5)
+    a, b = state(n, o); R.check("[문제] 언어를 바꾸면 그 언어의 문제를 새로 만든다", a, b)
+    R.ok("[문제] 탭과 언어를 오가는 동안 API를 다시 부르지 않는다", len(n.reqs) == len(o.reqs) == 5, [len(n.reqs), len(o.reqs)])
+    keys = o.js("""(() => { const U = LEX.en.units, gu = gameUnits('en'); const inGame = [...gu.entries()].filter(([k, e]) => U[k].ko && e.fit.length).sort((a, b) => b[1].n - a[1].n).map(x => x[0]);
+      return { inGame, mods: inGame.filter(k => U[k].c === 'M') }; })()""")
+    n.close(); o.close()
+    # 공부할 말이 있을 때: 그 말부터 묻고, 꾸미는 말도 공부할 말이면 묻는다
+    seed = {"lang": "en", "both": False, "read": [], "known": {"en": keys["inGame"][:5], "es": []}, "study": {"en": keys["inGame"][5:9] + keys["mods"][:2], "es": []}}
+    n, o = pair("공부할 말이 있을 때", "#/quiz", "?lang=en&tab=quiz", seed=seed)
+    a, b = state(n, o)
+    R.check("[문제 공부할 말] 처음: 문제의 차례, 문장, 보기의 차례, 머리", a, b)
+    metas = [x["meta"] for x in a[0]["qs"]]
+    R.ok("[문제 공부할 말] 공부할 말이 먼저 나온다", metas[0].endswith("공부할 말") and sum(1 for m in metas if m.endswith("공부할 말")) >= 4, metas)
+    solve("공부할 말", n, o, wrong=(2,))
+    R.check("[문제 공부할 말] 다 푼 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    n.close(); o.close()
+    # 읽기 화면의 끝에서 문제로
+    n = R.side(env.NEW + "#/read", "새 화면(읽기 끝에서 문제로)"); n.ready()
+    o = R.side(env.OLD + "?lang=en&tab=read", "예전 화면(읽기 끝에서 문제로)"); o.ready()
+    R.check("[문제] 읽기 화면 맨 끝의 안내와 단추", n.js("(() => { const x = document.querySelector('.col > .next'); return [x.querySelector('p').textContent, [...x.querySelectorAll('button')].map(b => b.textContent)]; })()"),
+            o.js("(() => { const x = document.querySelector('#view > .next'); return [x.querySelector('p').textContent, [...x.querySelectorAll('button')].map(b => b.textContent)]; })()"))
+    n.click('.col > .next .btn', 1.4); o.click('#view > .next [data-tab="quiz"]', 0.6)
+    at = n.js("[location.hash, Math.round(document.querySelector('#tabs').getBoundingClientRect().top)]")
+    R.ok("[문제] 읽기 끝의 문제 풀기를 누르면 문제로 가고 탭 줄이 맨 위에 온다", at[0] == "#/quiz" and 0 <= at[1] <= 6, at)
+    a, b = state(n, o); R.check("[문제] 읽기 끝에서 넘어온 문제: 문제 전체, 머리", a, b)
+    n.close(); o.close()
+    # 스페인어
+    n, o = pair("스페인어", "?lang=es#/quiz", "?lang=es&tab=quiz")
+    a, b = state(n, o)
+    R.check("[문제 스페인어] 처음: 문제의 차례, 문장, 보기의 차례, 머리", a, b)
+    kinds = ["순서" if x["pool"] is not None else "빈칸" if x["sent"]["blank"] else "뜻" for x in a[0]["qs"]]
+    print("    문제", len(kinds), "개:", kinds)
+    solve("스페인어", n, o, wrong=(0, 2))
+    R.check("[문제 스페인어] 다 푼 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    n.shot("quiz-4-es"); n.close(); o.close()
+    # 두 언어 같이 보기: 문제는 공부하는 언어로만 낸다
+    n, o = pair("두 언어", "?lang=en&both=1#/quiz", "?lang=en&both=1&tab=quiz")
+    a, b = state(n, o); R.check("[문제 두 언어] 처음: 문제 전체, 머리", a, b)
+    n.close(); o.close()
+    # 좁은 화면
+    vp = dict(viewport=(390, 844), device_scale_factor=2)
+    n, o = pair("좁은 화면", "#/quiz", "?lang=en&tab=quiz", **vp)
+    w = n.js(OVER); R.ok("[문제 좁은 화면] 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    R.check("[문제 좁은 화면] 처음: 문제 전체", n.js(QUIZ), o.js(QUIZ))
+    n.js("document.querySelector('.quiz .q').scrollIntoView({block:'start'})"); time.sleep(0.3); n.shot("quiz-5-narrow")
+    qs = solve("좁은 화면", n, o, wrong=(1,))
+    w = n.js(OVER); R.ok("[문제 좁은 화면] 다 푼 뒤에도 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    wide = n.js("[...document.querySelectorAll('.quiz .opt, .quiz .chunk, .quiz .fb, .quiz .built')].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5 || e.getBoundingClientRect().left < -0.5).length")
+    R.ok("[문제 좁은 화면] 보기, 말, 풀이가 화면 밖으로 나가지 않는다", wide == 0, wide)
+    order = next(i for i, q in enumerate(qs) if "at" in q)
+    n.js(f"document.querySelectorAll('.quiz .q')[{order}].scrollIntoView({{block:'start'}})"); time.sleep(0.3); n.shot("quiz-6-narrow-order")
+    first = next(i for i, q in enumerate(qs) if "answer" in q)
+    tap(n, o, first, ".fb .lk", 1.2)
+    R.check("[문제 좁은 화면] 쓰임 더 보기를 누르면 카드가 아래에서 올라온다", [n.card(), n.js(SHEET)], [o.card(), o.js(SHEET)])
+    n.close(); o.close()
+    # 키보드
+    n = R.side(env.NEW + "#/quiz", "새 화면(문제, 키보드)"); n.page.wait_for_selector(".quiz .q", timeout=WAIT); time.sleep(1.0)
+    n.page.locator(".quiz .q").first.locator(".opt").first.focus(); n.page.keyboard.press("Enter"); time.sleep(0.6)
+    x = n.js(QUIZ)["qs"][0]
+    R.ok("[문제 키보드] 보기에 초점을 두고 Enter를 누르면 답이 된다", x["fb"] is not None and all(o_[4] for o_ in x["opts"]), x["fb"])
+    n.page.keyboard.press("Tab"); time.sleep(0.2)
+    f = n.js("[document.activeElement.className, document.activeElement.textContent]")
+    R.ok("[문제 키보드] 이어서 Tab을 누르면 그 문제의 쓰임 더 보기로 간다", f == ["lk", "쓰임 더 보기"], f)
+    n.page.keyboard.press("Tab"); time.sleep(0.2)
+    f = n.js("[document.activeElement.className.split(' ')[0], document.activeElement.dataset.q]")
+    R.ok("[문제 키보드] 한 번 더 Tab을 누르면 다음 문제의 첫 보기로 간다", f == ["opt", "1"], f)
+    oi = next(i for i, q in enumerate(n.js(QUIZ)["qs"]) if q["pool"] is not None)
+    for step in range(12):   # 순서 맞추기를 키보드로만 놓는다
+        b = n.page.locator(".quiz .q").nth(oi).locator(".pool .chunk:not(.used)")
+        if not b.count(): break
+        b.first.focus(); n.page.keyboard.press("Enter"); time.sleep(0.3)
+    y = n.js(QUIZ)["qs"][oi]
+    R.ok("[문제 키보드] 순서 맞추기도 키보드로 끝까지 놓을 수 있다", y["fb"] is not None and y["pool"] is None, y["fb"])
+    n.close()
+    # 움직임
+    got = {}
+    for label, opts in [("줄임", dict(reduced_motion="reduce")), ("보통", dict(reduced_motion="no-preference"))]:
+        n = R.side(env.NEW + "#/quiz", f"새 화면(문제, 움직임 {label})", **opts); n.page.wait_for_selector(".quiz .q", timeout=WAIT); time.sleep(1.2)
+        got[label] = n.js(QFB, [0, 0])
+        if label == "보통":
+            time.sleep(1.2); tl = n.js(BEATS, '.quiz .q:nth-of-type(2) .opt')
+            most = max(len(g) for _, g in tl); last = max((t for t, g in tl if g), default=0)
+            R.ok("[문제 움직임] 답했을 때 한 번에 움직이는 것이 셋을 넘지 않는다", most <= 3 and last <= 1000, f"가장 많을 때 {most}개, 끝난 때 {last}ms, 움직인 것 {sorted({x for _, g in tl for x in g})}")
+            steps = []
+            for t, g in tl:
+                if not steps or steps[-1][1] != g: steps.append((t, g))
+            print("      " + " → ".join(f"{t}ms {'+'.join(g) or '없음'}" for t, g in steps[:30]))
+        n.close()
+    R.ok("[문제 움직임] 줄임: 답하자마자 풀이가 다 보인다", got["줄임"]["op"] == 1 and got["줄임"]["running"] == 0, got["줄임"])
+    R.ok("[문제 움직임] 보통: 답한 직후에는 풀이가 떠오르는 중이다", got["보통"]["op"] < 1 and got["보통"]["running"] > 0, got["보통"])
+
 def preview(R):
     """묶은 결과(저장소 밖의 폴더에 묶어 vite preview로 연 것, 4173번)를 예전 화면과 견준다"""
     env = R.env; base = env.PREVIEW
@@ -929,9 +1110,14 @@ def preview(R):
     R.check("묶은 화면: 예습의 첫 카드와 문형", [n.js(PREP), n.js(PTNS)], [o.js(PREP), o.js(PTNS)])
     n.click('[data-prep="show"]', 0.6); o.click('[data-prep="show"]', 0.4); n.click('[data-prep="k"]', 1.2); o.click('[data-prep="k"]', 0.4)
     R.check("묶은 화면: 예습에서 답한 뒤의 카드, 머리, 공부 기록", [n.js(PREP), n.head(), store(n, "pbw3")], [o.js(PREP), o.head(), store(o, "pbw2")])
-    n.shot("preview-prep"); n.close(); o.close()
+    n.shot("preview-prep")
+    n.click('#tabs .tab[href="#/quiz"]', 1.4); o.click('#tabs [data-tab="quiz"]', 0.5)
+    R.check("묶은 화면: 문제의 차례, 문장, 보기의 차례", n.js(QUIZ), o.js(QUIZ))
+    for side, wait in ((n, 1.2), (o, 0.4)): side.js(QCLICK, [0, ".opts .opt:nth-child(2)"]); time.sleep(wait)
+    R.check("묶은 화면: 문제에 답한 뒤의 표시, 머리, 공부 기록", [n.js(QUIZ), n.head(), store(n, "pbw3")], [o.js(QUIZ), o.head(), store(o, "pbw2")])
+    n.shot("preview-quiz"); n.close(); o.close()
 
-SECTIONS = {"en": en, "es": es, "both": both, "fail": fail, "narrow": narrow, "mid": mid, "keys": keys, "motion": motion, "beats": beats, "pick": pick, "recap": recap, "prep": prep, "preview": preview}
+SECTIONS = {"en": en, "es": es, "both": both, "fail": fail, "narrow": narrow, "mid": mid, "keys": keys, "motion": motion, "beats": beats, "pick": pick, "recap": recap, "prep": prep, "quiz": quiz, "preview": preview}
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass

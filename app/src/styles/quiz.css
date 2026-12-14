@@ -1,0 +1,32 @@
+/* 문제: 낱말 문제는 보기 넷 가운데 고르고, 순서 맞추기는 말을 눌러 문장을 만든다. 칠한 말(.tgt)의 모양은 prep.css에 있다 */
+.q{border-bottom:1px solid var(--line);padding:22px 0 24px;max-width:740px}
+.q .meta{font-size:.8rem;color:var(--muted);margin-bottom:6px}
+.q .cue{font-size:.95rem;margin:10px 0 0}
+.q .cue b{color:var(--ink)}
+.blank{display:inline-block;min-width:5.2em;border-bottom:2px solid var(--ink);text-align:center;font-size:.85em;color:var(--muted)}
+.opts,.pool{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.opt,.chunk{border:0;box-shadow:inset 0 0 0 1px var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:8px 16px;font-family:var(--serif);font-weight:800;font-size:1.05rem;transition:background-color var(--t-fast),color var(--t-fast),box-shadow var(--t-fast)}
+.opt:hover:not([disabled]),.chunk:hover:not([disabled]){box-shadow:inset 0 0 0 1px var(--ink)}
+.opt.ko{font-family:var(--sans);font-weight:700;font-size:.95rem}
+.opt[disabled]{cursor:default;color:var(--muted)}
+.opt.right{background:var(--green);box-shadow:none;color:#fff}
+.opt.wrong{box-shadow:inset 0 0 0 1px var(--orange-deep);color:var(--orange-deep);text-decoration:line-through}
+.fb{margin-top:14px;font-size:.92rem;color:var(--text);border-left:3px solid var(--line);padding-left:12px;max-width:70ch}
+.fb.ok{border-left-color:var(--green)} .fb.no{border-left-color:var(--orange)}
+.fb b{color:var(--ink)}
+.fb [lang]{font-family:var(--serif);font-weight:800;font-size:1.06em;color:var(--ink)}
+.lk{border:0;background:none;padding:0;margin-left:4px;font-size:inherit;color:var(--blue-deep);text-decoration:underline;text-underline-offset:3px}
+.lk:hover{color:var(--ink)}
+/* 순서 맞추기: 누른 말이 줄 위에 놓인다 */
+.built{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:58px;padding:8px 0;margin-top:12px;border-bottom:2px solid var(--ink);transition:border-color var(--t-fast)}
+.built.ok{border-bottom-color:var(--green)} .built.no{border-bottom-color:var(--orange-deep)}
+.built .ph{font-size:.84rem;color:var(--muted)}
+.built .chunk{animation:fade var(--t-fast)}
+.built .chunk[disabled]{cursor:default}
+.built.ok .chunk{box-shadow:inset 0 0 0 1px var(--green)} .built.no .chunk{box-shadow:inset 0 0 0 1px var(--orange-deep)}
+.chunk.used{visibility:hidden}
+.quiz .next p{margin:0 0 14px}
+
+@media (max-width:900px){
+  .opt,.chunk{padding:8px 14px}
+}

@@ -6,6 +6,10 @@ export const LANG = { en: "영어", es: "스페인어" };
 export const other = l => (l === "en" ? "es" : "en");
 export const TIER = { 1: "가장 자주 쓰는 100개에 드는 말", 2: "자주 쓰는 300개에 드는 말", 3: "자주 쓰는 700개에 드는 말", 4: "가끔 쓰는 말" };
 export const GAME_STATUS = { "Scheduled": "예정", "Pre-Game": "경기 전", "Warmup": "경기 전", "In Progress": "진행 중", "Postponed": "연기", "Suspended": "중단", "Cancelled": "취소" };
+/* 사건의 갈래. 문제의 보기를 고를 때 같은 갈래의 말은 뺀다 */
+export const KIND = { single: "bat", double: "bat", triple: "bat", home_run: "bat", sac_fly: "bat", sac_bunt: "bat", walk: "walk", intent_walk: "walk",
+  hit_by_pitch: "walk", strikeout: "pitch", strikeout_double_play: "pitch", field_out: "field", force_out: "field",
+  grounded_into_double_play: "field", double_play: "field", field_error: "field", fielders_choice: "field", fielders_choice_out: "field" };
 /* 사전의 사건 이름에 없는 것들. 타석이 주루 플레이로 끝났을 때 나온다 */
 export const EVENT_KO = { stolen_base_2b: "2루 도루", stolen_base_3b: "3루 도루", stolen_base_home: "홈 도루", caught_stealing_3b: "3루 도루 실패", caught_stealing_home: "홈 도루 실패",
   pickoff_2b: "2루 견제사", pickoff_3b: "3루 견제사", pickoff_caught_stealing_2b: "견제에 걸린 2루 도루 실패", pickoff_caught_stealing_3b: "견제에 걸린 3루 도루 실패",

@@ -56,6 +56,6 @@ export function mark(id, what) {
   bump();
 }
 export function showAnswer(abi) { state.checked.add(abi); bump(); }
-export function setLang(l) { store.lang = state.lang = l; saveStore(); state.prep = null; idleCard(); bump(); }   // 언어를 바꾸면 예습은 새로 고른다
+export function setLang(l) { store.lang = state.lang = l; saveStore(); state.prep = null; state.quiz = null; idleCard(); bump(); }   // 언어를 바꾸면 예습과 문제는 새로 고른다
 export function setBoth(v) { store.both = state.both = v; saveStore(); bump(); }
 export function setDate(v) { if (v) { state.date = v; state.pk = null; state.g = null; idleCard(); bump(); loadDate(); } }
