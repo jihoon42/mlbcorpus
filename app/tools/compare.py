@@ -13,6 +13,7 @@ MLB Stats API를 부른다. 한 번 돌릴 때 주소 다섯 개(그날의 경�
 
 고르는 이름: en(영어 전 과정과 탭), es(스페인어), both(두 언어 같이 보기), fail(API 실패와 부르지 않는 화면), narrow(좁은 화면),
 mid(중간 너비), keys(키보드), motion(움직임 줄이기), beats(한 번에 움직이는 것의 수), pick(날짜와 경기 고르기),
+recap(기사 화면),
 preview(묶은 결과. 이름을 적었을 때만 돈다. app/dist는 올려 둔 묶음이라 건드리지 않고 저장소 밖의 폴더에 묶는다:
 `npx vite build --outDir <폴더> --emptyOutDir` 뒤 `npx vite preview --outDir <폴더>`를 켜 둔다)."""
 import argparse, functools, hashlib, http.server, json, sys, threading, time
@@ -54,6 +55,10 @@ GLS_ALL = "() => [...document.querySelectorAll('.gls')].map(n => [n.dataset.g, [
 TABS_N = "[...document.querySelectorAll('#tabs .tab')].map(t => [[...t.childNodes].filter(c => c.nodeName !== 'SMALL').map(c => c.textContent).join(''), t.getAttribute('aria-selected')])"
 TABS_O = "[...document.querySelectorAll('#tabs .tab')].map(t => [t.textContent, t.getAttribute('aria-selected')])"
 MINI = "(document.querySelector('#mini') || {}).textContent || ''"
+TABS = [("예습", "prep"), ("문제", "quiz"), ("기사", "recap"), ("맞대결", "rel")]
+PORTED = {"recap": ".recap"}   # 옮긴 화면과 그 화면의 뿌리. 화면을 옮길 때마다 여기에 더한다
+TODO = [t for t in TABS if t[1] not in PORTED]
+store = lambda side, key: {k: v for k, v in side.js(f"JSON.parse(localStorage.getItem('{key}'))").items() if k != "lang"}   # 공부 기록. lang은 여는 방법이 달라서 뺀다
 
 def diff(a, b, path="", out=None, limit=40):
     """다른 자리의 경로만 모은다. 문장(.text)은 길이만, 나머지는 짧은 값만 보여 준다."""
@@ -192,11 +197,15 @@ def en(R):
     before = len(n.reqs)
     n.page.goto(env.NEW + "#/"); time.sleep(0.6); n.page.goto(env.NEW + "#/read"); time.sleep(0.8)
     R.ok("첫 화면에 다녀와도 API를 다시 부르지 않는다", len(n.reqs) == before, f"{before} → {len(n.reqs)}")
-    for name, rid in [("예습", "prep"), ("문제", "quiz"), ("기사", "recap"), ("맞대결", "rel")]:
+    for name, rid in TABS:
         n.click(f'#tabs .tab:has-text("{name}")', 0.7)
-        txt = n.page.locator(".soon").inner_text().replace("\n", " | ")
         sel_tab = n.js("[...document.querySelectorAll('#tabs .tab[aria-selected=true]')].map(t => t.textContent)")
-        R.ok(f"{name}: 탭과 안내 카드", "옮기는 중입니다. 지금은 읽기 화면에서 이 경기를 읽을 수 있습니다." in txt and "web/index.html" not in txt and n.js("location.hash") == "#/" + rid and len(sel_tab) == 1 and name in sel_tab[0], "mini: " + n.js(MINI))
+        here = n.js("location.hash") == "#/" + rid and len(sel_tab) == 1 and name in sel_tab[0]
+        if rid in PORTED:   # 옮긴 화면: 안내 카드가 아니라 그 화면이 뜨고, 탭에 "옮기는 중" 딱지가 없다
+            R.ok(f"{name}: 탭과 옮긴 화면", here and n.page.locator(PORTED[rid]).count() == 1 and n.page.locator(".soon").count() == 0 and "옮기는 중" not in sel_tab[0], "mini: " + n.js(MINI))
+            n.shot("tab-" + rid); continue
+        txt = n.page.locator(".soon").inner_text().replace("\n", " | ")
+        R.ok(f"{name}: 탭과 안내 카드", "옮기는 중입니다. 지금은 읽기 화면에서 이 경기를 읽을 수 있습니다." in txt and "web/index.html" not in txt and here, "mini: " + n.js(MINI))
         n.shot("soon-" + rid)
     n.click('#tabs .tab:has-text("읽기")', 0.9)
     o.click('#tabs [data-tab="quiz"]', 0.5); o.click('#tabs [data-tab="read"]', 0.6)   # 예전 화면도 탭을 다녀와서 전부 다시 그리게 한다
@@ -243,10 +252,15 @@ def fail(R):
     msg = n.page.locator(".err").inner_text().replace("\n", " | ")
     R.ok("API가 실패하면 인터넷 연결을 확인해 달라고 안내한다", "인터넷 연결을 확인해 주세요" in msg, msg)
     n.shot("read-err"); n.close()
-    n = R.side(env.NEW + "?tab=quiz", "새 화면(문제를 바로 열기)", block=True)
-    n.page.wait_for_selector(".soon", timeout=8000); time.sleep(0.6)
-    R.ok("?tab=quiz로 바로 열면 문제의 안내 카드가 뜨고 API를 부르지 않는다", not n.reqs and n.js("location.hash") == "#/quiz" and n.page.locator("#mini").count() == 0, f"부른 횟수 {len(n.reqs)}")
-    n.shot("soon-direct"); n.close()
+    if TODO:   # 아직 옮기지 않은 화면을 바로 열면 안내 카드만 뜨고 API를 부르지 않는다
+        name, rid = next((t for t in TODO if t[1] == "quiz"), TODO[0])
+        n = R.side(env.NEW + "?tab=" + rid, f"새 화면({name}을 바로 열기)", block=True)
+        n.page.wait_for_selector(".soon", timeout=8000); time.sleep(0.6)
+        R.ok(f"?tab={rid}로 바로 열면 {name}의 안내 카드가 뜨고 API를 부르지 않는다", not n.reqs and n.js("location.hash") == "#/" + rid and n.page.locator("#mini").count() == 0, f"부른 횟수 {len(n.reqs)}")
+        n.shot("soon-direct"); n.close()
+    else:   # 다 옮긴 뒤: 바로 열어도 그 화면이 뜬다
+        n = R.side(env.NEW + "?tab=quiz", "새 화면(문제를 바로 열기)"); n.page.wait_for_selector(PORTED["quiz"], timeout=WAIT); time.sleep(0.6)
+        R.ok("?tab=quiz로 바로 열면 문제 화면이 뜬다", n.js("location.hash") == "#/quiz" and n.page.locator(".soon").count() == 0, f"부른 횟수 {len(n.reqs)}"); n.close()
     n = R.side(env.NEW, "새 화면(첫 화면)", block=True); time.sleep(1.2)
     R.ok("첫 화면은 API를 부르지 않는다", not n.reqs, f"부른 횟수 {len(n.reqs)}"); n.close()
 
@@ -291,7 +305,9 @@ def narrow(R):
     n.js("document.querySelector('#h-3B .hend').scrollIntoView({block:'center'})"); time.sleep(0.3); n.shot("narrow-read-4-review")
     n.js("document.querySelector('#h-4B').scrollIntoView({block:'start'})"); time.sleep(0.4); n.shot("narrow-read-5-sticky")
     w = n.js(OVER); R.ok("좁은 읽기 화면: 누른 뒤에도 옆으로 넘치지 않는다", w[0] <= w[1], w)
-    n.click('#tabs .tab:has-text("문제")', 0.7); n.shot("narrow-soon"); w = n.js(OVER); R.ok("좁은 안내 화면: 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    if TODO:
+        n.click(f'#tabs .tab:has-text("{next((t for t in TODO if t[1] == "quiz"), TODO[0])[0]}")', 0.7); n.shot("narrow-soon"); w = n.js(OVER); R.ok("좁은 안내 화면: 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    else: R.ok("좁은 화면: 옮기는 중인 탭이 남아 있지 않다", n.page.locator("#tabs .tab.todo").count() == 0)
     n.close(); o.close()
     b = R.side(env.NEW + "?lang=es&both=1#/read", "새 화면(좁은 스페인어, 두 언어)", **vp); b.ready()
     w = b.js(OVER); R.ok("좁은 화면(스페인어, 두 언어): 옆으로 넘치지 않는다", w[0] <= w[1], w); b.shot("narrow-read-6-es"); b.close()
@@ -434,7 +450,7 @@ def motion(R):
 
 BEATS = """async sel => {
   const groupOf = el => el.closest('.gls') ? 'gloss' : el.matches('.u') ? 'word' : el.matches('.card-in') ? 'card' : el.closest('.barx') ? 'bars' : el.closest('.meter') ? 'meter' : el.closest('#mini') ? 'mini'
-    : el.matches('.chip') ? 'chip:' + el.dataset.chip : el.matches('.pill') ? 'pill' : el.closest('.line') ? 'cell' : el.closest('.hend') ? 'hend' : 'other:' + el.className;
+    : el.matches('.chip') ? 'chip:' + el.dataset.chip : el.matches('.rise') ? 'rise:' + [...el.parentElement.children].indexOf(el) : el.matches('.pill') ? 'pill' : el.closest('.line') ? 'cell' : el.closest('.hend') ? 'hend' : 'other:' + el.className;
   const w = e => e.getBoundingClientRect().width, watch = () => [...document.querySelectorAll('#card .barx i, .meter .bar i')];
   const lastW = new Map(), out = [], t0 = performance.now();
   document.querySelector(sel).click();
@@ -534,6 +550,158 @@ def pick(R):
     R.check("같은 경기를 다시 누른 뒤의 전 타석", n.halves(), o.halves())
     n.close(); o.close()
 
+RECAP = """() => {
+  const norm = s => (s == null ? null : s.replace(/\\s+/g, " ").trim()), v = document.querySelector(".recap");
+  const unit = u => [u.dataset.id, u.textContent, ["new", "study", "known"].find(c => u.classList.contains(c)), u.dataset.o || "", u.classList.contains("sel")];
+  return { lead: v ? norm(v.querySelector(".lead").textContent) : null, by: v ? [...v.querySelectorAll(".by")].map(b => b.textContent) : [],
+    order: v ? [...v.querySelectorAll(".lead, [data-s], .gls, .by, hr")].map(e => (e.matches(".lead") ? "lead" : e.matches(".gls") ? "g:" + e.dataset.g : e.matches(".by") ? "by" : e.tagName === "HR" ? "hr" : e.tagName + ":" + e.dataset.s)) : [],
+    sents: v ? [...v.querySelectorAll("[data-s]")].map(s => ({ key: s.dataset.s, cls: [...s.classList].sort().join(" "), lang: s.lang, text: s.textContent, units: [...s.querySelectorAll(".u")].map(unit), basics: [...s.querySelectorAll(".b")].map(b => [b.dataset.b, b.textContent]) })) : [],
+    note: [...document.querySelectorAll("#view > .note, .col > .note")].map(n => n.textContent) };
+}"""
+FIRST = """sel => { const u = document.querySelector(sel); if (!u) return null; const s = u.closest('[data-s]'); return [s.dataset.s, [...s.querySelectorAll('.u, .b')].indexOf(u), u.dataset.id || u.dataset.b]; }"""
+ENTER = """async sel => { document.querySelector(sel).click(); await new Promise(r => setTimeout(r, 80));
+  return { rise: [...document.querySelectorAll('.recap .rise')].slice(0, 8).map(e => Math.round(100 * +getComputedStyle(e).opacity) / 100), running: document.getAnimations().filter(a => a.effect && a.effect.target && a.effect.target.matches('.rise')).length }; }"""
+
+def recap(R):
+    """기사 화면. 같은 경기의 리캡 기사를 예전 화면과 견준다: 안내 글의 숫자, 제목과 문단, 표현의 자리와 열쇠와 표시, 누른 뒤의 뜻풀이 줄과 카드와 기록"""
+    env = R.env
+    def pair(label, qn, qo, **kw):
+        n = R.side(env.NEW + qn, f"새 화면(기사, {label})", **kw); n.page.wait_for_selector(".recap, .col > .note", timeout=WAIT); time.sleep(1.4)
+        o = R.side(env.OLD + qo, f"예전 화면(기사, {label})", **kw); o.page.wait_for_selector(".recap, #view > .note", timeout=WAIT); time.sleep(0.5)
+        return n, o
+    def same(tag, n, o):
+        a, b = n.js(RECAP), o.js(RECAP)
+        R.check(f"[기사 {tag}] 안내 글과 그 안의 숫자", a["lead"], b["lead"])
+        R.check(f"[기사 {tag}] 제목, 글쓴이, 문단의 차례", [a["order"], a["by"], a["note"]], [b["order"], b["by"], b["note"]])
+        R.check(f"[기사 {tag}] 제목과 문단: 문장, 표현의 자리와 열쇠와 표시", a["sents"], b["sents"])
+        return a
+    def press(tag, n, o, first, what):   # 두 화면에서 같은 자리의 말을 누른다
+        pos = n.js(FIRST, first)
+        if not R.ok(f"[기사 {tag}] {what}: 누를 말이 있다", pos is not None, pos and pos[1:]): return None
+        sel = f'.recap [data-s="{pos[0]}"] :is(.u, .b) >> nth={pos[1]}'
+        n.click(sel, 1.6); o.click(sel, 0.5)
+        R.check(f"[기사 {tag}] {what}: 문장 아래의 뜻풀이 줄", n.gls(pos[0]), o.gls(pos[0]))
+        R.check(f"[기사 {tag}] {what}: 카드", n.card(), o.card())
+        R.check(f"[기사 {tag}] {what}: 머리와 작은 진도", [n.head(), n.js(MINI)], [o.head(), o.js(MINI)])
+        R.check(f"[기사 {tag}] {what}: 제목과 문단의 표시", n.js(RECAP)["sents"], o.js(RECAP)["sents"])
+        return pos
+    # 영어
+    n, o = pair("영어", "#/recap", "?lang=en&tab=recap")
+    R.check("[기사 영어] 부르는 주소와 횟수", sorted(n.reqs), sorted(o.reqs))
+    a = same("영어", n, o)
+    print("    문단", len(a["sents"]) - 1, "표현", sum(len(x["units"]) for x in a["sents"]), "| 안내 글의 숫자:", [w for w in a["lead"].split() if w[0].isdigit()])
+    R.check("[기사 영어] 머리, 탭, 작은 진도", [n.head(), n.js(TABS_N), n.js(MINI)], [o.head(), o.js(TABS_O), o.js(MINI)])
+    R.check("[기사 영어] 고른 말이 없을 때의 카드", n.card(), o.card())
+    n.shot("recap-1-top")
+    press("영어", n, o, ".recap p.sent .u.new", "문단의 말을 누르면")
+    n.shot("recap-2-card")
+    press("영어", n, o, ".recap h2.sent .u", "제목의 말을 누르면")
+    R.check("[기사 영어] 누른 뒤의 공부 기록 (새 pbw3 = 예전 pbw2)", store(n, "pbw3"), store(o, "pbw2"))
+    # 읽기에서 1회초를 다 읽으면 아는 말이 생긴다. 기사로 돌아오면 안내 글의 숫자가 그만큼 바뀐다
+    n.click('#tabs .tab[href="#/read"]', 0.9); o.click('#tabs [data-tab="read"]', 0.5)
+    n.click('[data-done="1T"]', 1.0); o.click('[data-done="1T"]', 0.5)
+    n.click('#tabs .tab[href="#/recap"]', 1.2); o.click('#tabs [data-tab="recap"]', 0.5)
+    a = same("영어, 1회초를 읽은 뒤", n, o)
+    print("    안내 글의 숫자:", [w for w in a["lead"].split() if w[0].isdigit()])
+    R.check("[기사 영어] 읽기에 다녀온 뒤에도 뜻풀이 줄이 남아 있다", n.js(GLS_ALL), o.js(GLS_ALL))
+    pos = n.js(FIRST, ".recap .sent .u.known")
+    if R.ok("[기사 영어] 아는 말이 기사에도 나온다", pos is not None, pos and pos[1:]):
+        sel = f'.recap [data-s="{pos[0]}"] .u >> nth={pos[1]}'
+        n.click(sel, 1.4); o.click(sel, 0.5)
+        ln, lo = n.js(RECAP)["lead"], o.js(RECAP)["lead"]
+        print("    (알림) 아는 말을 누른 직후의 안내 글:", "같다" if ln == lo else "다르다", [w for w in ln.split() if w[0].isdigit()], [w for w in lo.split() if w[0].isdigit()], "(새 화면, 예전 화면)")
+        R.check("[기사 영어] 아는 말을 누른 뒤: 표시, 카드, 머리", [n.js(RECAP)["sents"], n.card(), n.head()], [o.js(RECAP)["sents"], o.card(), o.head()])
+        o.click('#tabs [data-tab="recap"]', 0.5)   # 예전 화면은 다시 그려야 안내 글의 숫자가 바뀐다
+        R.check("[기사 영어] 아는 말을 누른 뒤의 안내 글 (예전 화면을 다시 그린 뒤)", n.js(RECAP)["lead"], o.js(RECAP)["lead"])
+    R.check("[기사 영어] 끝난 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    # 두 언어 같이 보기를 켜고, 언어를 바꾼다
+    n.click("#both", 0.9); o.click("#both", 0.5)
+    same("영어에서 두 언어 같이 보기를 켠 뒤", n, o)
+    n.click('.seg button:has-text("스페인어")', 1.4); o.click('[data-setlang="es"]', 0.5)
+    same("스페인어로 바꾼 뒤", n, o)
+    R.check("[기사] 언어를 바꾼 뒤의 머리와 카드", [n.head(), n.card()], [o.head(), o.card()])
+    # 점수판의 칸을 누르면 읽기로 가서 그 회를 보인다
+    before = len(n.reqs)
+    n.js("window.scrollTo(0, 0)"); n.click('[data-jump="3B"]', 1.0); o.js("window.scrollTo(0, 0)"); o.click('[data-jump="3B"]', 0.5)
+    top = n.js("Math.round(document.querySelector('#h-3B').getBoundingClientRect().top)")
+    R.ok("[기사] 점수판의 칸을 누르면 읽기로 가서 그 회가 위에 온다", n.js("location.hash") == "#/read" and 0 <= top <= 70 and o.js("document.querySelector('#tabs .tab[aria-selected=true]').textContent") == "2읽기", f"위에서 {top}px")
+    # 탭으로 옮길 때 보이는 자리: 읽다가 옮기면 그 화면의 처음부터, 굴리지 않았으면 보던 자리 그대로
+    n.js("document.querySelector('#h-5T').scrollIntoView()"); time.sleep(0.3); n.click('#tabs .tab[href="#/recap"]', 1.0)
+    at = n.js("[Math.round(document.querySelector('#tabs').getBoundingClientRect().top), Math.round(document.querySelector('.recap .lead').getBoundingClientRect().top)]")
+    R.ok("[기사] 읽다가 기사 탭을 누르면 탭 줄이 맨 위에 오고 기사의 처음부터 보인다", 0 <= at[0] <= 6 and 0 < at[1] < 160, at)
+    n.js("window.scrollTo(0, 120)"); time.sleep(0.2); n.click('#tabs .tab[href="#/read"]', 0.9); y1 = n.js("Math.round(scrollY)")
+    n.click('#tabs .tab[href="#/recap"]', 0.9); y2 = n.js("Math.round(scrollY)")
+    R.ok("[기사] 탭 줄이 위에 붙기 전이면 탭을 오가도 보던 자리에 그대로 있다", y1 == 120 and y2 == 120, [y1, y2])
+    R.ok("[기사] 탭과 언어를 오가는 동안 API를 다시 부르지 않는다", len(n.reqs) == before and len(n.reqs) == len(o.reqs), f"{len(n.reqs)} / 예전 화면 {len(o.reqs)}")
+    n.close(); o.close()
+    # 스페인어: 기초 낱말도 누를 수 있다
+    n, o = pair("스페인어", "?lang=es#/recap", "?lang=es&tab=recap")
+    a = same("스페인어", n, o)
+    print("    문단", len(a["sents"]) - 1, "표현", sum(len(x["units"]) for x in a["sents"]), "기초 낱말", sum(len(x["basics"]) for x in a["sents"]))
+    pos = n.js(FIRST, ".recap p.sent .b")
+    if R.ok("[기사 스페인어] 기초 낱말이 있다", pos is not None, pos and pos[1:]):
+        sel = f'.recap [data-s="{pos[0]}"] :is(.u, .b) >> nth={pos[1]}'
+        n.click(sel, 0.6); o.click(sel, 0.4)
+        R.check("[기사 스페인어] 기초 낱말을 누르면 뜻풀이 줄", n.gls(pos[0]), o.gls(pos[0]))
+    press("스페인어", n, o, ".recap p.sent .u.new", "문단의 말을 누르면")
+    R.check("[기사 스페인어] 누른 뒤의 공부 기록", store(n, "pbw3"), store(o, "pbw2"))
+    n.shot("recap-3-es"); n.close(); o.close()
+    # 두 언어 같이 보기: 다른 언어의 기사가 줄 아래에 붙는다
+    n, o = pair("두 언어", "?lang=en&both=1#/recap", "?lang=en&both=1&tab=recap")
+    a = same("두 언어", n, o)
+    R.ok("[기사 두 언어] 줄 아래에 다른 언어의 기사가 있다", a["order"].count("hr") == 1 and any(x.startswith("H2:es") for x in a["order"]), [x for x in a["order"] if x == "hr" or x.startswith("H2")])
+    press("두 언어", n, o, '.recap p.sent[lang="es"] .u.new', "다른 언어 기사의 말을 누르면")
+    n.js("document.querySelector('.recap hr').scrollIntoView({block:'center'})"); time.sleep(0.3); n.shot("recap-4-both"); n.close(); o.close()
+    # 기사가 없는 언어: 받아 둔 응답에서 기사만 뺀 것을 두 화면에 똑같이 돌려준다
+    def no_es(route):
+        url = route.request.url
+        if "/content?language=es" not in url or url not in env.cache: return env.handle(route)
+        d = json.loads(env.cache[url][1]); d.pop("editorial", None)
+        route.fulfill(status=200, headers={"content-type": "application/json;charset=UTF-8", "access-control-allow-origin": "*"}, body=json.dumps(d))
+    n, o = pair("스페인어 기사가 없을 때", "?lang=es#/recap", "?lang=es&tab=recap", route=no_es)
+    a, b = n.js(RECAP), o.js(RECAP)
+    R.check("[기사] 그 언어의 기사가 없으면 없다고 적는다", [a["note"], a["sents"]], [b["note"], b["sents"]]); print("    안내:", a["note"])
+    n.close(); o.close()
+    n, o = pair("두 언어인데 다른 언어의 기사가 없을 때", "?lang=en&both=1#/recap", "?lang=en&both=1&tab=recap", route=no_es)
+    a = same("다른 언어의 기사가 없을 때", n, o)
+    R.ok("[기사] 다른 언어의 기사가 없으면 줄도 긋지 않는다", "hr" not in a["order"], a["order"][:4]); n.close(); o.close()
+    # 좁은 화면
+    vp = dict(viewport=(390, 844), device_scale_factor=2)
+    n, o = pair("좁은 화면", "#/recap", "?lang=en&tab=recap", **vp)
+    w = n.js(OVER); R.ok("[기사 좁은 화면] 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    same("좁은 화면", n, o); n.shot("recap-5-narrow")
+    pos = n.js(FIRST, ".recap p.sent .u.new"); sel = f'.recap [data-s="{pos[0]}"] .u >> nth={pos[1]}'
+    n.click(sel, 1.0); o.click(sel, 0.5)
+    R.check("[기사 좁은 화면] 표현을 누르면 뜻풀이 줄이 먼저 나오고 카드는 아직 올라오지 않는다", [n.gls(pos[0]), n.js(SHEET)], [o.gls(pos[0]), o.js(SHEET)])
+    g = f'.gls[data-g="{pos[0]}"] .ge'; n.click(g, 1.3); o.click(g, 0.5)
+    R.check("[기사 좁은 화면] 뜻풀이 줄의 말을 누르면 카드가 올라온다", [n.js(SHEET), n.card()], [o.js(SHEET), o.card()])
+    w = n.js(OVER); R.ok("[기사 좁은 화면] 누른 뒤에도 옆으로 넘치지 않는다", w[0] <= w[1], w); n.shot("recap-6-narrow-sheet")
+    n.close(); o.close()
+    # 키보드
+    n, o = pair("키보드", "#/recap", "?lang=en&tab=recap")
+    pos = n.js(FIRST, ".recap p.sent .u.new"); sel = f'.recap [data-s="{pos[0]}"] .u >> nth={pos[1]}'
+    for side in (n, o): side.page.locator(sel).first.focus(); side.page.keyboard.press("Enter")
+    time.sleep(1.6)
+    R.check("[기사 키보드] Enter로 고르면 뜻풀이 줄과 카드", [n.gls(pos[0]), n.card()], [o.gls(pos[0]), o.card()])
+    i0 = n.js(ACT)["i"]; n.page.keyboard.press("ArrowRight"); time.sleep(0.15); a1 = n.js(ACT)
+    R.ok("[기사 키보드] 오른쪽 화살표는 다음 말로 옮긴다", a1["unit"] and a1["i"] == i0 + 1 and a1["ring"] != "none", [i0, a1["i"], a1["ring"]])
+    n.page.keyboard.press("Escape"); time.sleep(0.5)
+    R.ok("[기사 키보드] Esc로 카드를 닫으면 초점이 읽던 말로 돌아온다", n.card()["idle"] and n.js(ACT)["id"] == pos[2], n.js(ACT)["id"])
+    n.close(); o.close()
+    # 움직임: 줄이라는 설정이면 바로 다 보이고, 아니면 위에서부터 차례로 떠오른다
+    got = {}
+    for label, opts in [("줄임", dict(reduced_motion="reduce")), ("보통", dict(reduced_motion="no-preference"))]:
+        n = R.side(env.NEW + "#/read", f"새 화면(기사, 움직임 {label})", **opts); n.ready()
+        got[label] = n.js(ENTER, '#tabs .tab[href="#/recap"]'); time.sleep(1.5); got[label]["after"] = n.js("[...document.querySelectorAll('.recap .rise')].slice(0, 8).map(e => +getComputedStyle(e).opacity)")
+        if label == "보통":
+            n.click('#tabs .tab[href="#/read"]', 0.8); tl = n.js(BEATS, '#tabs .tab[href="#/recap"]')
+            most = max(len(g) for _, g in tl); last = max((t for t, g in tl if g), default=0)
+            R.ok("[기사 움직임] 기사로 옮길 때 한 번에 움직이는 것이 셋을 넘지 않는다", most <= 3 and last <= 1200, f"가장 많을 때 {most}개, 끝난 때 {last}ms, 움직인 것 {sorted({x for _, g in tl for x in g})}")
+        n.close()
+    r, d = got["줄임"], got["보통"]
+    R.ok("[기사 움직임] 줄임: 옮기자마자 제목과 문단이 다 보인다", r["rise"] and all(v == 1 for v in r["rise"]) and r["running"] == 0, r)
+    R.ok("[기사 움직임] 보통: 옮긴 직후에는 아래 문단이 아직 보이지 않고, 끝나면 다 보인다", any(v < 1 for v in d["rise"]) and d["running"] > 0 and all(v == 1 for v in d["after"]), d)
+
 def preview(R):
     """묶은 결과(저장소 밖의 폴더에 묶어 vite preview로 연 것, 4173번)를 예전 화면과 견준다"""
     env = R.env; base = env.PREVIEW
@@ -551,9 +719,12 @@ def preview(R):
         R.check(f"묶은 화면 {name}: 카드", n.card(), o.card())
         R.check(f"묶은 화면 {name}: 뜻풀이 줄", n.gls(n.skey(sel)), o.gls(o.skey(sel)))
     R.check("묶은 화면: 누른 뒤 전 타석과 머리", [n.halves(), n.head()], [o.halves(), o.head()])
-    n.shot("preview-read"); n.close(); o.close()
+    n.shot("preview-read")
+    n.click('#tabs .tab[href="#/recap"]', 1.4); o.click('#tabs [data-tab="recap"]', 0.5)
+    R.check("묶은 화면: 기사", n.js(RECAP), o.js(RECAP))
+    n.shot("preview-recap"); n.close(); o.close()
 
-SECTIONS = {"en": en, "es": es, "both": both, "fail": fail, "narrow": narrow, "mid": mid, "keys": keys, "motion": motion, "beats": beats, "pick": pick, "preview": preview}
+SECTIONS = {"en": en, "es": es, "both": both, "fail": fail, "narrow": narrow, "mid": mid, "keys": keys, "motion": motion, "beats": beats, "pick": pick, "recap": recap, "preview": preview}
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass

@@ -48,13 +48,13 @@ function Gloss({ sKey }) {
   );
 }
 
-/* 문장 하나와 그 아래의 뜻풀이 줄. 문장에서 표현을 찾는 일은 lib/tag.js가 한다 */
-export default function Sent({ text, lang, sKey, hk, cls }) {
+/* 문장 하나와 그 아래의 뜻풀이 줄. 문장에서 표현을 찾는 일은 lib/tag.js가 한다. as는 기사의 제목처럼 p가 아닌 것으로 그릴 때 준다 */
+export default function Sent({ text, lang, sKey, hk, cls, as: Tag = "p" }) {
   return (
     <>
-      <p className={"sent" + (cls ? " " + cls : "")} lang={lang} data-s={sKey}>
+      <Tag className={"sent" + (cls ? " " + cls : "")} lang={lang} data-s={sKey}>
         {tagged(text, lang).map((s, i) => (s.key ? <Unit key={i} seg={s} lang={lang} sKey={sKey} hk={hk} /> : <Plain key={i} seg={s} lang={lang} sKey={sKey} />))}
-      </p>
+      </Tag>
       <Gloss sKey={sKey} />
     </>
   );

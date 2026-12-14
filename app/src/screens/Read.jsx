@@ -1,57 +1,15 @@
-import { memo, useEffect, useRef } from "react";
+import { memo } from "react";
 import LEX from "../lib/lexicon.js";
 import { LANG, other } from "../lib/consts.js";
 import { state } from "../lib/state.js";
 import { fullKo, hint } from "../lib/tag.js";
-import { ensureDate, loadDate, loadGame, capText } from "../lib/game.js";
+import { capText } from "../lib/game.js";
 import { ansText } from "../lib/progress.js";
 import { useVersion, useSnap } from "../lib/hooks.js";
-import { doneHalf, review, showAnswer, setLang, setBoth, setDate } from "../lib/actions.js";
+import { doneHalf, review, showAnswer } from "../lib/actions.js";
 import Sent from "../components/Sent.jsx";
-import GameHead from "../components/GameHead.jsx";
-import CardPanel from "../components/Card.jsx";
-import Tabs from "../components/Tabs.jsx";
-import { useWordKeys } from "../components/keys.js";
 
-/* 날짜와 경기 고르기, 언어 고르기. 예전 화면의 방식을 그대로 옮겼다 */
-function Pick() {
-  const s = state.sched, ref = useRef(null);
-  useEffect(() => {   // 예전 화면처럼 날짜를 다 고른 뒤(change)에만 목록을 다시 받는다
-    const el = ref.current, on = e => setDate(e.target.value);
-    el.addEventListener("change", on);
-    return () => el.removeEventListener("change", on);
-  }, []);
-  return (
-    <div className="pick">
-      <label htmlFor="date">경기 날짜</label>
-      <input type="date" id="date" ref={ref} defaultValue={state.date} />
-      <div className="games" id="games" aria-live="polite">
-        {s.status === "loading" && <span className="note">경기 목록을 불러오는 중…</span>}
-        {s.status === "empty" && <span className="note">이 날은 경기가 없습니다. 시즌 중인 날짜를 골라 보세요 (예: 2026-10-28 월드시리즈 5차전).</span>}
-        {s.games.map(g => <button type="button" className="game" key={g.pk} data-pk={g.pk} aria-pressed={g.pk === state.pk} onClick={() => loadGame(g.pk)}>{g.label}<small>{g.note}</small></button>)}
-      </div>
-      <div className="langs">
-        <div className="seg" role="group" aria-label="공부할 언어">
-          <button type="button" aria-pressed={state.lang === "en"} onClick={() => setLang("en")}>영어</button>
-          <button type="button" aria-pressed={state.lang === "es"} onClick={() => setLang("es")}>스페인어</button>
-        </div>
-        <label className="sw"><input type="checkbox" id="both" checked={state.both} onChange={e => setBoth(e.target.checked)} /> 두 언어 같이 보기</label>
-      </div>
-    </div>
-  );
-}
-
-/* 불러오는 동안 보이는 뼈대 모양 */
-function Skeleton({ note }) {
-  return (
-    <div className="skel" role="status">
-      <div className="sk head" />
-      <Tabs route="read" />
-      {[86, 64, 92, 58, 78, 70].map((w, i) => <div className="sk row" key={i} style={{ width: w + "%" }} />)}
-      {note && <p className="note">{note}</p>}
-    </div>
-  );
-}
+/* 읽기 화면의 읽는 자리. 경기 고르기, 경기 머리, 탭, 사전 카드는 틀(Game.jsx)이 그린다 */
 
 /* 타석 하나: 기록 문장, 결과 보기, 하이라이트 캡션 */
 function Play({ p, lang: l, both, hk }) {
@@ -111,7 +69,7 @@ function HalfEnd({ hk, lang: l }) {
 }
 
 /* 1회부터 전 타석. 상태가 바뀌어도 이 덩어리는 다시 그리지 않고, 표현과 뜻풀이 줄이 제 것만 다시 그린다 */
-const Reading = memo(function Reading({ g, lang: l, both }) {
+export const Reading = memo(function Reading({ g, lang: l, both }) {
   return (
     <div className="col">
       <p className="lead">1회초부터 끝까지 모든 타석의 기록 문장입니다. 뜻은 가려 두었습니다. 모르는 말만 누르면 문장 아래에 뜻이 나오고 공부할 말로 적힙니다. 한 회를 다 읽었다고 누르면 누르지 않은 말은 아는 말로 셉니다.{l === "es" ? " 관사나 전치사 같은 기초 낱말도 누르면 풀이가 나옵니다." : ""}</p>
@@ -128,39 +86,3 @@ const Reading = memo(function Reading({ g, lang: l, both }) {
     </div>
   );
 });
-
-/* 읽기 화면. 처음 들어올 때 그날의 경기 목록과 경기 하나를 받는다 */
-export default function Read() {
-  useVersion();
-  useEffect(() => { ensureDate(); }, []);
-  useWordKeys();
-  const g = state.g, m = state.msg;
-  let body = null;
-  if (state.pk && !g) body = <Skeleton note="이 경기의 기록과 캡션을 받아 오는 중…" />;
-  else if (!state.pk) body = state.sched.status === "loading" || state.sched.status === "idle" ? <Skeleton /> : <Tabs route="read" />;
-  else if (!g.plays.length) body = <><Tabs route="read" /><p className="note">이 경기에는 아직 타석 기록이 없습니다.</p></>;
-  else body = (
-    <>
-      <GameHead />
-      <div className="layout">
-        <div>
-          <Tabs route="read" />
-          <Reading key={g.pk + state.lang} g={g} lang={state.lang} both={state.both} />
-        </div>
-        <CardPanel />
-      </div>
-    </>
-  );
-  return (
-    <main className="read">
-      <Pick />
-      {m && (
-        <div className="err" role="alert" id="msg">
-          <p>{m.what} ({m.detail}). 인터넷 연결을 확인해 주세요.</p>
-          <button type="button" className="btn ghost sm" onClick={loadDate}>다시 불러오기</button>
-        </div>
-      )}
-      {body}
-    </main>
-  );
-}

@@ -1,0 +1,5 @@
+/* 기사: 같은 경기를 다룬 리캡 기사. 제목과 문단의 표현도 읽기 화면처럼 누를 수 있다 */
+.recap h2.sent{font-size:1.6rem;line-height:1.34;margin:24px 0 2px;max-width:30em}
+.recap .by{color:var(--muted);font-size:.84rem;margin:6px 0 4px}
+.recap p.sent{font-size:1.1rem;line-height:1.78;max-width:66ch;margin-top:1em}
+.recap hr{border:0;border-top:1px solid var(--ink);margin:34px 0 0}

@@ -4,16 +4,17 @@ import { state } from "../lib/state.js";
 import { counts, cover } from "../lib/progress.js";
 import Num from "./Num.jsx";
 import { reduced, tr } from "../lib/motion.js";
+import { go } from "../lib/route.js";
 
 const ease = [0.2, 0.7, 0.2, 1];
 
-/* 경기 머리: 점수판이 곧 읽기 진도다. 읽은 회의 칸이 채워지고, 칸을 누르면 그 회로 간다.
+/* 경기 머리: 점수판이 곧 읽기 진도다. 읽은 회의 칸이 채워지고, 칸을 누르면 그 회로 간다. 다른 화면에서 누르면 읽기로 옮겨서 간다.
    옆의 막대는 이 경기에 나오는 표현 가운데 아는 말과 공부할 말이 몇 개인지다. 계산은 예전 화면의 renderHead와 같다 */
 export default function GameHead() {
   const g = state.g, l = state.lang;
   const c = counts(l);
   const cv = cover(l), n = c.n || 1, pct = x => (100 * x / n).toFixed(1), has = new Set(g.halves.map(h => h.key));
-  const jump = key => { const s = document.getElementById("h-" + key); if (s) s.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }); };
+  const jump = key => { const s = document.getElementById("h-" + key); if (s) s.scrollIntoView({ block: "start", behavior: reduced() ? "auto" : "smooth" }); else go("read", { half: key }); };
   const cell = (v, key) => {
     if (!has.has(key)) return <td className="x" key={key}>x</td>;
     const rd = state.read.has(key);
