@@ -30,3 +30,7 @@ gemini-review/
 gemini-deck/
 docs/slides/
 docs/talk-1130/00_screen.pdf
+.env
+docs/talk-1214/notes.md
+docs/talk-1214/script.md
+docs/talk-1214/script.pdf
