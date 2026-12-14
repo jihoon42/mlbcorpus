@@ -3,7 +3,6 @@
 .note{color:var(--muted);font-size:.93rem;margin:10px 0}
 .empty{color:var(--muted);font-size:.9rem}
 .err{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:#fff;border-left:4px solid var(--orange-deep);border-radius:0 12px 12px 0;padding:14px 18px;margin:14px 0;font-size:.95rem;color:var(--ink)}
-.row2{display:flex;flex-wrap:wrap;gap:8px}
 
 /* 경기 고르기, 언어 고르기 */
 .pick{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:16px 0 2px}
@@ -54,9 +53,6 @@
 .cnt .k{color:var(--green)} .cnt .s{color:var(--orange-deep)}
 .cnt b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:currentColor}
 .cnt b.s::before{background:var(--orange)}
-.num{display:inline-block}
-.num.pop{animation:pop .36s var(--ease)}
-@keyframes pop{from{transform:scale(1.5)}to{transform:scale(1)}}
 .meter .rd{font-size:.88rem;color:var(--muted);margin-top:11px;max-width:62ch}
 .meter .rd b{color:var(--ink)}
 
@@ -91,7 +87,7 @@
 button.ge:hover b{text-decoration:underline;text-underline-offset:3px}
 
 /* 반 이닝 묶음, 타석 한 줄. 점수가 난 타석은 번호를 채운다 */
-.half{scroll-margin-top:16px}
+.half{scroll-margin-top:58px}
 .half>h3{display:flex;align-items:baseline;gap:10px;margin:34px 0 0;padding-bottom:8px;border-bottom:1px solid var(--ink)}
 .half>h3 .hn{font-size:1.32rem}
 .half>h3 .ht{font-family:var(--sans);font-weight:400;color:var(--muted);font-size:.86rem}

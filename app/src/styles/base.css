@@ -21,6 +21,38 @@ a{color:inherit}
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:22px 0 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--serif);font-weight:800;font-size:1.35rem;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
 .wip{font-size:.8rem;font-weight:700;color:var(--orange-deep);background:var(--card);border-radius:999px;padding:3px 12px}
-.soon{background:var(--card);border-radius:var(--radius);padding:28px 32px;margin-top:32px;max-width:640px}
-.soon h2{font-size:1.5rem;margin-bottom:8px}
-.soon p{color:var(--muted)}
+/* 단계: 예습, 읽기, 문제, 기사는 차례가 있어서 번호를 붙였다. 맞대결은 곁가지. 읽는 동안에도 위에 붙어 있다 */
+.tabs{display:flex;align-items:stretch;border-bottom:1px solid var(--ink);margin-top:16px;position:sticky;top:0;background:var(--bg);z-index:5;container:tabs / inline-size}
+.tab{flex:none;padding:12px 14px 9px;font-size:.96rem;border-bottom:3px solid transparent;color:var(--muted);display:flex;gap:7px;align-items:center;white-space:nowrap;text-decoration:none;transition:color var(--t-fast),border-color var(--t-fast)}
+.tab i{font-style:normal;display:grid;place-items:center;width:19px;height:19px;border:1px solid var(--line);border-radius:50%;font-size:.68rem;font-variant-numeric:tabular-nums}
+.tab small{font-size:.66rem;font-weight:700;color:var(--orange-deep);box-shadow:inset 0 0 0 1px var(--line);border-radius:999px;padding:0 7px}
+.tab:hover{color:var(--ink)}
+.tab.todo:not([aria-selected=true]){color:#8b8a84}
+/* 읽기 화면처럼 탭 줄이 좁을 때는 "옮기는 중" 딱지를 접고 글자색만 옅게 둔다 */
+@container tabs (max-width:900px){.tab small{display:none}}
+.tab[aria-selected=true]{border-bottom-color:var(--blue-deep);color:var(--ink);font-weight:800}
+.tab[aria-selected=true] i{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
+.tabs .sep{flex:none;width:1px;background:var(--line);margin:11px 6px}
+.mini{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:.8rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.mini b{font-weight:700}
+.mini .k{color:var(--green)} .mini .s{color:var(--orange-deep)}
+.mini b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:currentColor}
+.mini b.s::before{background:var(--orange)}
+.num{display:inline-block}
+.num.pop{animation:pop .36s var(--ease)}
+@keyframes pop{from{transform:scale(1.5)}to{transform:scale(1)}}
+
+/* 아직 옮기지 않은 화면의 안내 카드 */
+.soon{background:var(--card);border-radius:var(--radius);padding:30px 34px 28px;margin-top:28px;max-width:680px}
+.soon h2{font-size:1.9rem;margin:6px 0 10px}
+.soon .what{color:var(--text);max-width:56ch}
+.soon .state{color:var(--ink);font-weight:700;margin:16px 0 18px}
+.row2{display:flex;flex-wrap:wrap;gap:8px}
+
+@media (max-width:900px){
+  .wrap{padding:0 16px 72px}
+  .tabs{overflow-x:auto}
+  .tab{padding:11px 10px 8px}
+  .tab small,.mini{display:none}
+  .tab.todo{opacity:.6}
+}

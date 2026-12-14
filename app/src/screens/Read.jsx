@@ -11,6 +11,7 @@ import { OLD_SCREEN } from "../lib/screens.js";
 import Sent from "../components/Sent.jsx";
 import GameHead from "../components/GameHead.jsx";
 import CardPanel from "../components/Card.jsx";
+import Tabs from "../components/Tabs.jsx";
 
 /* 날짜와 경기 고르기, 언어 고르기. 예전 화면의 방식을 그대로 옮겼다 */
 function Pick() {
@@ -45,6 +46,7 @@ function Skeleton({ note }) {
   return (
     <div className="skel" role="status">
       <div className="sk head" />
+      <Tabs route="read" />
       {[86, 64, 92, 58, 78, 70].map((w, i) => <div className="sk row" key={i} style={{ width: w + "%" }} />)}
       {note && <p className="note">{note}</p>}
     </div>
@@ -133,13 +135,16 @@ export default function Read() {
   const g = state.g, m = state.msg;
   let body = null;
   if (state.pk && !g) body = <Skeleton note="이 경기의 기록과 캡션을 받아 오는 중…" />;
-  else if (!state.pk) body = state.sched.status === "loading" || state.sched.status === "idle" ? <Skeleton /> : null;
-  else if (!g.plays.length) body = <p className="note">이 경기에는 아직 타석 기록이 없습니다.</p>;
+  else if (!state.pk) body = state.sched.status === "loading" || state.sched.status === "idle" ? <Skeleton /> : <Tabs route="read" />;
+  else if (!g.plays.length) body = <><Tabs route="read" /><p className="note">이 경기에는 아직 타석 기록이 없습니다.</p></>;
   else body = (
     <>
       <GameHead />
       <div className="layout">
-        <Reading key={g.pk + state.lang} g={g} lang={state.lang} both={state.both} />
+        <div>
+          <Tabs route="read" />
+          <Reading key={g.pk + state.lang} g={g} lang={state.lang} both={state.both} />
+        </div>
         <CardPanel />
       </div>
     </>

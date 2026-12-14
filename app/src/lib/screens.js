@@ -1,11 +1,15 @@
-/* 옮긴 화면의 점검표. 화면을 옮기면 여기의 done을 고친다. 첫 화면과 남은 화면의 안내가 같이 읽는다.
-   한 줄 설명은 발표 자료(24번 장)와 web/README.md에서 옮겼다 */
+/* 옮긴 화면의 점검표. 화면을 옮기면 여기의 done을 고친다. 첫 화면, 탭, 남은 화면의 안내가 같이 읽는다.
+   note는 한 줄 설명이고(발표 자료 24번 장), desc는 그 화면이 하는 일이다(web/README.md의 "공부하는 차례") */
 export const SCREENS = [
   { id: "read", name: "읽기", note: "1회초부터 마지막 타석까지. 모르는 말만 누른다", done: true },
   { id: "card", name: "사전 카드", note: "뜻, 쓰이는 장면, 바꿔 쓸 말과 같이 쓰는 말", done: true },
-  { id: "prep", name: "예습", note: "그 경기에 나올 낯선 말 열 개", done: false },
-  { id: "quiz", name: "문제", note: "그 경기 문장으로 열 문제", done: false },
-  { id: "recap", name: "기사", note: "익힌 말을 다시 만난다", done: false },
-  { id: "rel", name: "맞대결", note: "캡션에서 선수와 선수를 동사로 잇는다", done: false },
+  { id: "prep", name: "예습", note: "그 경기에 나올 낯선 말 열 개", done: false,
+    desc: "지난 경기에서 몰랐던 말과 이 경기에 자주 나오는 낯선 말을 열 개까지 카드로 냅니다. 뜻을 먼저 떠올리고, 뜻을 본 다음 알고 있었는지 답합니다." },
+  { id: "quiz", name: "문제", note: "그 경기 문장으로 열 문제", done: false,
+    desc: "그 경기의 문장으로 열 문제를 만듭니다. 빈칸에 들어갈 말 고르기, 칠한 말의 뜻 고르기, 말을 순서대로 눌러 기록 문장 만들기 세 가지입니다." },
+  { id: "recap", name: "기사", note: "익힌 말을 다시 만난다", done: false,
+    desc: "그 경기의 리캡 기사를 읽습니다. 앞에서 익힌 말이 다른 글에도 나오는지 봅니다." },
+  { id: "rel", name: "맞대결", note: "캡션에서 선수와 선수를 동사로 잇는다", done: false,
+    desc: "선수 한 명을 가운데 두고, 캡션에서 그 선수에게 무언가를 한 선수와 그 선수가 무언가를 한 선수를 동사와 함께 잇습니다." },
 ];
 export const OLD_SCREEN = "지금은 예전 화면(web/index.html)에서 됩니다.";

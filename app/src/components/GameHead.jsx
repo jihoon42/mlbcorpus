@@ -1,17 +1,10 @@
-import { useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import { LANG } from "../lib/consts.js";
 import { state } from "../lib/state.js";
 import { counts, cover } from "../lib/progress.js";
+import Num from "./Num.jsx";
 
 const ease = [0.2, 0.7, 0.2, 1];
-
-/* 숫자 하나. 값이 바뀌면 잠깐 커졌다 돌아온다. 처음 그릴 때는 움직이지 않는다 */
-function Num({ v }) {
-  const first = useRef(true);
-  useEffect(() => { first.current = false; }, []);
-  return <span key={v} className={first.current ? "num" : "num pop"}>{v}</span>;
-}
 
 /* 경기 머리: 점수판이 곧 읽기 진도다. 읽은 회의 칸이 채워지고, 칸을 누르면 그 회로 간다.
    옆의 막대는 이 경기에 나오는 표현 가운데 아는 말과 공부할 말이 몇 개인지다. 계산은 예전 화면의 renderHead와 같다 */
