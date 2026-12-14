@@ -53,7 +53,7 @@ uv run mlbcorpus dissect --pk 824464
 uv run mlbcorpus dissect --pk 824464 --json > /tmp/824464.json   # 정렬 결과를 JSON 으로
 ```
 
-경기당 요청 4개(feed/live, content en, content es, winProbability), 초당 3요청 기본값으로 8시즌 약 18,000경기는 6~7시간이 걸린다. 원본은 gzip으로 경기당 약 300 KB, 전체 5~6 GB.
+경기당 요청 4개(feed/live, content en, content es, winProbability), 초당 3요청 기본값으로 8시즌 약 18,000경기는 6시간에서 7시간이 걸린다. 원본은 gzip으로 경기당 약 300 KB, 전체 5에서 6 GB.
 
 ## 데이터 레이아웃
 
