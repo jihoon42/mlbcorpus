@@ -12,11 +12,11 @@ const onKey = act => e => { if (e.key === "Enter" || e.key === " ") { e.preventD
 
 /* 표현 하나. 아직 안 본 말은 옅은 점선, 공부할 말은 굵은 밑줄, 아는 말은 표시가 없다.
    제 상태만 보고 있다가 바뀌면 혼자 다시 그린다. 처음 그릴 때와 상태가 달라졌으면 chg를 붙여 바뀌는 순간이 보이게 한다 */
-export const Unit = memo(function Unit({ seg, lang, sKey, hk }) {
+export const Unit = memo(function Unit({ seg, lang, sKey, hk, free }) {
   const id = lang + ":" + seg.key;
   const snap = useSnap(() => statusOf(lang, seg.key) + (state.sel === id ? " sel" : ""));
   const st = snap.split(" ")[0], first = useRef(st);
-  const act = () => lookup({ id, w: seg.text, o: !!seg.obj, sKey, hk });
+  const act = () => lookup({ id, w: seg.text, o: !!seg.obj, sKey, hk, free });
   return (
     <span className={"u " + snap + (st !== first.current ? " chg" : "")} tabIndex={0} role="button" data-id={id} data-o={seg.obj ? "1" : undefined}
       onClick={act} onKeyDown={onKey(act)}>{seg.text}</span>
@@ -48,12 +48,13 @@ export function Gloss({ sKey }) {
   );
 }
 
-/* 문장 하나와 그 아래의 뜻풀이 줄. 문장에서 표현을 찾는 일은 lib/tag.js가 한다. as는 기사의 제목처럼 p가 아닌 것으로 그릴 때 준다 */
-export default function Sent({ text, lang, sKey, hk, cls, as: Tag = "p" }) {
+/* 문장 하나와 그 아래의 뜻풀이 줄. 문장에서 표현을 찾는 일은 lib/tag.js가 한다. as는 기사의 제목처럼 p가 아닌 것으로 그릴 때 준다.
+   free는 누른 말을 공부 기록에 넣지 않는 자리(맞대결)에서 준다 */
+export default function Sent({ text, lang, sKey, hk, cls, as: Tag = "p", free }) {
   return (
     <>
       <Tag className={"sent" + (cls ? " " + cls : "")} lang={lang} data-s={sKey}>
-        {tagged(text, lang).map((s, i) => (s.key ? <Unit key={i} seg={s} lang={lang} sKey={sKey} hk={hk} /> : <Plain key={i} seg={s} lang={lang} sKey={sKey} />))}
+        {tagged(text, lang).map((s, i) => (s.key ? <Unit key={i} seg={s} lang={lang} sKey={sKey} hk={hk} free={free} /> : <Plain key={i} seg={s} lang={lang} sKey={sKey} />))}
       </Tag>
       <Gloss sKey={sKey} />
     </>

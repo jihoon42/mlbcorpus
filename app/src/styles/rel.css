@@ -1,0 +1,42 @@
+/* 맞대결: 가운데에 선수를 두고 왼쪽은 이 선수에게 한 일, 오른쪽은 이 선수가 한 일. 줄과 가운데를 곡선으로 잇는다 */
+.pl{border:0;border-bottom:1px solid var(--line);background:none;padding:0;font:inherit;color:inherit;transition:border-color var(--t-fast)}
+.pl:hover{border-bottom-color:var(--ink)}
+.relpick{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:14px 0 28px}
+.relpick label{font-size:.88rem;color:var(--muted)}
+.relpick input{border:1px solid var(--line);background:#fff;padding:6px 12px;border-radius:10px;min-width:220px}
+.quick{border:1px solid var(--line);background:#fff;padding:5px 13px;border-radius:999px;font-size:.88rem;transition:border-color var(--t-fast)}
+.quick:hover{border-color:var(--ink)}
+.rel .err{margin-top:10px}
+.ego{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:56px;align-items:center;padding:4px 0 24px}
+.wires{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.wires path.wr{fill:none;stroke:var(--muted);stroke-width:1.2;opacity:.6}
+.wires path.wr.sel{stroke:var(--ink);stroke-width:2.2;opacity:1}
+.wires .arr{fill:var(--muted)} .wires .arrs{fill:var(--ink)}
+.sidehead{font-size:.8rem;color:var(--muted);margin:0 0 12px;line-height:1.45}
+.sidehead b{color:var(--text);font-weight:700}
+.relcol.in .sidehead{text-align:right}
+.side{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.side li{display:flex;flex-wrap:wrap;align-items:flex-start;gap:0 8px;font-family:var(--serif);font-weight:800;font-size:1.02rem;line-height:1.3;color:var(--ink);padding:4px 8px;border-radius:8px;transition:background-color var(--t-fast)}
+.side.in li{justify-content:flex-end}
+.side li.sel{background:var(--card)}
+.side li small{flex-basis:100%;font-family:var(--sans);font-weight:400;font-size:.74rem;color:var(--muted)}
+.side.in li small{text-align:right}
+.me{background:var(--navy);color:#fff;border-radius:var(--radius);padding:16px 14px;text-align:center;max-width:170px}
+.me strong{display:block;font-family:var(--serif);font-weight:800;font-size:1.28rem;line-height:1.2}
+.me small{display:block;opacity:.8;font-size:.76rem;margin-top:6px}
+/* 좁으면 선 없이 목록으로만 */
+.ego.narrow{grid-template-columns:1fr;row-gap:20px}
+.ego.narrow .wires{display:none}
+.ego.narrow .side.in li{justify-content:flex-start}
+.ego.narrow .side.in li small,.ego.narrow .relcol.in .sidehead{text-align:left}
+.ego.narrow .me{max-width:none;justify-self:start;order:-1}
+.relsent{border-top:1px solid var(--line);padding-top:16px}
+.relsent h4{margin:0 0 4px;font-size:1.08rem}
+.relsent .when{font-size:.84rem;color:var(--muted);margin:0 0 10px;max-width:70ch}
+.rrow{display:grid;grid-template-columns:74px minmax(0,1fr);gap:0 10px;align-items:baseline;margin-top:9px}
+.rrow .kind{font-size:.76rem;color:var(--muted)}
+
+@media (max-width:900px){
+  .relpick input{min-width:0;flex:1 1 180px}
+  .rrow{grid-template-columns:1fr;gap:2px 0}
+}

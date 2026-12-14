@@ -11,6 +11,7 @@ import { Reading } from "./Read.jsx";
 import Recap from "./Recap.jsx";
 import Prep from "./Prep.jsx";
 import Quiz from "./Quiz.jsx";
+import Rel from "./Rel.jsx";
 
 /* 날짜와 경기 고르기, 언어 고르기. 예전 화면의 방식을 그대로 옮겼다 */
 function Pick() {
@@ -53,23 +54,26 @@ function Skeleton({ route, note }) {
 }
 
 /* 경기를 여는 화면들의 틀: 날짜와 경기 고르기, 경기 머리, 탭, 화면 하나, 사전 카드.
-   처음 들어올 때 그날의 경기 목록과 경기 하나를 받는다. 탭을 오가도 틀은 그대로 있고 가운데 화면만 바뀐다 */
+   처음 들어올 때 그날의 경기 목록과 경기 하나를 받는다. 탭을 오가도 틀은 그대로 있고 가운데 화면만 바뀐다.
+   맞대결은 예전 화면처럼 경기와 상관없이 열린다 */
 export default function Game({ route }) {
   useVersion();
   useEffect(() => { ensureDate(); }, []);
   useWordKeys();
   const g = state.g, m = state.msg, l = state.lang;
+  const rel = route === "rel";   // 맞대결은 경기를 받기 전에도 열리고 경기 머리는 감춘다. 탭과 카드는 다른 화면과 같은 자리에 두어 오갈 때 새로 그리지 않게 한다
   let body = null;
-  if (state.pk && !g) body = <Skeleton route={route} note="이 경기의 기록과 캡션을 받아 오는 중…" />;
-  else if (!state.pk) body = state.sched.status === "loading" || state.sched.status === "idle" ? <Skeleton route={route} /> : <Tabs route={route} />;
-  else if (!g.plays.length) body = <><Tabs route={route} /><p className="note">이 경기에는 아직 타석 기록이 없습니다.</p></>;
+  if (!rel && state.pk && !g) body = <Skeleton route={route} note="이 경기의 기록과 캡션을 받아 오는 중…" />;
+  else if (!rel && !state.pk) body = state.sched.status === "loading" || state.sched.status === "idle" ? <Skeleton route={route} /> : <Tabs route={route} />;
+  else if (!rel && !g.plays.length) body = <><Tabs route={route} /><p className="note">이 경기에는 아직 타석 기록이 없습니다.</p></>;
   else body = (
     <>
-      <GameHead />
+      {rel ? null : <GameHead />}
       <div className="layout">
         <div>
           <Tabs route={route} />
-          {route === "recap" ? <Recap key={g.pk + l} g={g} lang={l} both={state.both} />
+          {rel ? <Rel lang={l} both={state.both} />
+            : route === "recap" ? <Recap key={g.pk + l} g={g} lang={l} both={state.both} />
             : route === "prep" ? <Prep key={g.pk + l} lang={l} />
             : route === "quiz" ? <Quiz key={g.pk + l} lang={l} />
             : <Reading key={g.pk + l} g={g} lang={l} both={state.both} />}

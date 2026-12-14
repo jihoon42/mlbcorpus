@@ -16,6 +16,12 @@ export const EVENT_KO = { stolen_base_2b: "2루 도루", stolen_base_3b: "3루 �
   pickoff_caught_stealing_home: "견제에 걸린 홈 도루 실패", wild_pitch: "폭투", passed_ball: "포일", balk: "보크", other_out: "주루사", runner_double_play: "주루 병살", game_advisory: "경기 알림" };
 export const PBF = "allPlays,result,type,event,eventType,description,about,atBatIndex,inning,halfInning,isTopInning";
 export const STEPS = [0.25, 0.5, 0.7, 0.8, 0.9, 0.95];
+/* 맞대결에서 바로 고르는 선수 다섯 */
+export const QUICK = ["660271", "592450", "669373", "673490", "808982"];
+/* 맞대결의 동사를 스페인어로 공부할 때 보여 줄 꼴. 스페인어 캡션이 쓰는 말이다 */
+export const ES_REL = { "strike out": "poncha a", k: "poncha a", fan: "abanica a", freeze: "congela a", whiff: "abanica a", "punch out": "poncha a", "sit down": "poncha a",
+  ring: "poncha a", get: "domina a", retire: "retira a", induce: "domina a", coax: "domina a", "set down": "retira a", nab: "pesca a", "throw out": "saca a",
+  catch: "atrapa a", "pick off": "sorprende a", "cut down": "saca a", "gun down": "saca a", nail: "saca a", rob: "le roba a", plate: "remolca a", score: "impulsa a" };
 /* 스페인어 입문자를 위한 기초 낱말. 표현 사전은 야구 표현만 담으므로 관사, 전치사, 서수 같은 말은 여기서 푼다 */
 export const BASIC_ES = {
   el: "그 (남성 단수 명사 앞)", la: "그 (여성 단수 명사 앞)", los: "그 (남성 복수 명사 앞)", las: "그 (여성 복수 명사 앞)", un: "하나의 (남성)", una: "하나의 (여성)",

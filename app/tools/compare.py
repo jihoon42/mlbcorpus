@@ -1,22 +1,25 @@
 """예전 화면(web/)과 새 화면(app/)을 같은 경기(2026-10-28)로 열어 견준다. 옮긴 계산이 예전과 같은지 보는 점검이다.
 
     cd app && npm run dev                                     # 다른 터미널에서 먼저 켠다
-    uv run --group web python app/tools/compare.py            # 저장소 루트에서. 전부 돌린다 (2분쯤)
+    uv run --group web python app/tools/compare.py            # 저장소 루트에서. 전부 돌린다 (10분쯤)
     uv run --group web python app/tools/compare.py en keys    # 고른 것만
 
 MLB Stats API를 부른다. 한 번 돌릴 때 주소 다섯 개(그날의 경기 목록 하나, 경기 자료 넷)를 한 번씩이다. 사용자가 시켰을 때만 돌린다.
 응답은 이 프로세스의 메모리에 두고 두 화면에 같은 것을 돌려준다. 그래서 화면을 여러 번 열어도 더 부르지 않는다.
 --cache에 저장소 밖의 폴더를 주면 받은 응답을 거기에도 두고, 다음에 돌릴 때 그것을 다시 쓴다. 이미 받아 둔 주소는 API를 부르지 않는다.
 다른 날짜는 부르지 않는다. pick은 지어낸 경기 목록(팀 이름도 가짜)을 돌려주고 그 경기의 자료는 막는다.
+rel은 맞대결에서 줄을 눌렀을 때 부르는 다른 경기를 실제로 부르지 않고 지어낸 응답을 돌려준다. 실제 응답의 꼴은 받아 둔 10월 28일 경기의 응답을
+그 줄의 경기인 것처럼 돌려주어 본다(더 부르지 않는다). --rel-real을 주면 처음 두 장면(두 경기, 주소 열 개)만 실제로 받는다. 사용자가 시켰을 때만 준다.
 문장은 찍지 않는다. 다른 곳이 있으면 자리와 짧은 값(표현, 상태, 숫자)만 찍는다. 파일로도 쓰지 않는다(--cache와 --shots를 줬을 때만 그 폴더에 쓴다).
 --shots에 저장소 밖의 폴더를 주면 화면 그림을 남긴다. 받아 둔 응답과 그림에는 실제 문장이 있으니 저장소 안의 폴더는 받지 않는다.
 
 고르는 이름: en(영어 전 과정과 탭), es(스페인어), both(두 언어 같이 보기), fail(API 실패와 부르지 않는 화면), narrow(좁은 화면),
 mid(중간 너비), keys(키보드), motion(움직임 줄이기), beats(한 번에 움직이는 것의 수), pick(날짜와 경기 고르기),
-recap(기사 화면), prep(예습 화면), quiz(문제 화면),
+recap(기사 화면), prep(예습 화면), quiz(문제 화면), rel(맞대결 화면),
+path(발표에서 누를 길을 올라가 있는 묶음과 새 묶음에서 그대로 눌러 견준다. --live와 --preview가 있어야 한다),
 preview(묶은 결과. 이름을 적었을 때만 돈다. app/dist는 올려 둔 묶음이라 건드리지 않고 저장소 밖의 폴더에 묶는다:
 `npx vite build --outDir <폴더> --emptyOutDir` 뒤 `npx vite preview --outDir <폴더>`를 켜 둔다)."""
-import argparse, functools, hashlib, http.server, json, sys, threading, time
+import argparse, functools, hashlib, http.server, json, re, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -56,7 +59,7 @@ TABS_N = "[...document.querySelectorAll('#tabs .tab')].map(t => [[...t.childNode
 TABS_O = "[...document.querySelectorAll('#tabs .tab')].map(t => [t.textContent, t.getAttribute('aria-selected')])"
 MINI = "(document.querySelector('#mini') || {}).textContent || ''"
 TABS = [("예습", "prep"), ("문제", "quiz"), ("기사", "recap"), ("맞대결", "rel")]
-PORTED = {"recap": ".recap", "prep": ".prep", "quiz": ".quiz"}   # 옮긴 화면과 그 화면의 뿌리. 화면을 옮길 때마다 여기에 더한다
+PORTED = {"recap": ".recap", "prep": ".prep", "quiz": ".quiz", "rel": ".rel"}   # 옮긴 화면과 그 화면의 뿌리. 화면을 옮길 때마다 여기에 더한다
 TODO = [t for t in TABS if t[1] not in PORTED]
 store = lambda side, key: {k: v for k, v in side.js(f"JSON.parse(localStorage.getItem('{key}'))").items() if k != "lang"}   # 공부 기록. lang은 여는 방법이 달라서 뺀다
 
@@ -83,7 +86,7 @@ class Side:
         self.ctx = run.browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, locale="ko-KR", **opts)
         run.ctxs.append(self.ctx)
         if init: self.ctx.add_init_script(init)   # 페이지의 스크립트보다 먼저 돈다. 공부 기록을 미리 넣어 둘 때 쓴다
-        self.errors, self.reqs = [], []
+        self.errors, self.reqs, self.rels = [], [], []
         if route: self.ctx.route("https://statsapi.mlb.com/**", route)
         elif block: self.ctx.route("https://statsapi.mlb.com/**", lambda route: route.abort())
         else: self.ctx.route("https://statsapi.mlb.com/**", run.env.handle)
@@ -91,6 +94,7 @@ class Side:
         self.page.on("console", lambda m: self.errors.append("console: " + m.text[:200]) if m.type == "error" else None)
         self.page.on("pageerror", lambda e: self.errors.append("pageerror: " + str(e)[:300]))
         self.page.on("request", lambda r: self.reqs.append(r.url.replace("https://statsapi.mlb.com/api", "")) if "statsapi.mlb.com" in r.url else None)
+        self.page.on("request", lambda r: self.rels.append(r.url) if "relations" in r.url.split("/")[-1] else None)   # 맞대결 자료를 언제 읽는지 본다
         run.errs[kind] = self.errors
         self.page.goto(url, wait_until="domcontentloaded")
     def ready(self):
@@ -451,7 +455,7 @@ def motion(R):
 
 BEATS = """async sel => {
   const groupOf = el => el.closest('.gls') ? 'gloss' : el.matches('.u') ? 'word' : el.matches('.card-in') ? 'card' : el.closest('.barx') ? 'bars' : el.closest('.meter') ? 'meter' : el.closest('#mini') ? 'mini'
-    : el.matches('.chip') ? 'chip:' + el.dataset.chip : el.closest('.flash, .sum') ? 'flash' : el.closest('.quiz') ? 'quiz' : el.matches('.rise') ? 'rise:' + [...el.parentElement.children].indexOf(el) : el.matches('.pill') ? 'pill' : el.closest('.line') ? 'cell' : el.closest('.hend') ? 'hend' : 'other:' + el.className;
+    : el.matches('.chip') ? 'chip:' + el.dataset.chip : el.closest('.flash, .sum') ? 'flash' : el.closest('.quiz') ? 'quiz' : el.closest('#relsent') ? 'scene' : el.closest('.rel') ? 'rel' : el.matches('.rise') ? 'rise:' + [...el.parentElement.children].indexOf(el) : el.matches('.pill') ? 'pill' : el.closest('.line') ? 'cell' : el.closest('.hend') ? 'hend' : 'other:' + el.className;
   const w = e => e.getBoundingClientRect().width, watch = () => [...document.querySelectorAll('#card .barx i, .meter .bar i')];
   const lastW = new Map(), out = [], t0 = performance.now();
   document.querySelector(sel).click();
@@ -1085,12 +1089,357 @@ def quiz(R):
     R.ok("[문제 움직임] 줄임: 답하자마자 풀이가 다 보인다", got["줄임"]["op"] == 1 and got["줄임"]["running"] == 0, got["줄임"])
     R.ok("[문제 움직임] 보통: 답한 직후에는 풀이가 떠오르는 중이다", got["보통"]["op"] < 1 and got["보통"]["running"] > 0, got["보통"])
 
+REL = """() => {
+  const norm = s => (s == null ? null : s.replace(/\\s+/g, " ").trim()), v = document.querySelector(".rel") || document.querySelector("#view"), t = (r, s) => { const n = r && r.querySelector(s); return n ? norm(n.textContent) : null; };
+  const ego = v.querySelector("#ego"), rs = v.querySelector("#relsent"), q = v.querySelector("#relq");
+  const unit = u => [u.dataset.id, u.textContent, ["new", "study", "known"].find(c => u.classList.contains(c)), u.dataset.o || "", u.classList.contains("sel"), u.dataset.e || ""];
+  const rowOf = li => ({ sel: li.classList.contains("sel"), small: t(li, "small"), kids: [...li.children].filter(c => c.tagName !== "SMALL").map(c => (c.matches(".u") ? ["u", ...unit(c)]
+    : c.matches(".pl[data-rel]") ? ["who", c.textContent, c.dataset.rel] : c.matches(".pl[data-e]") ? ["verb", c.textContent, c.dataset.e] : ["name", c.textContent])) });
+  const side = cls => { const wrap = [...ego.children].find(c => c.classList.contains(cls)), col = wrap && wrap.querySelector(".side"); return { head: t(wrap, ".sidehead"), empty: t(wrap, ".empty"), rows: col ? [...col.children].map(rowOf) : [] }; };
+  const opts = [...v.querySelectorAll("#relnames option")].map(o => o.value);
+  return { lead: t(v, ".lead"), notes: [...v.querySelectorAll("p.note")].map(n => norm(n.textContent)), errs: [...v.querySelectorAll(".err")].map(n => norm(n.textContent)), free: v.dataset.free || null,
+    pick: q ? { label: t(v, ".relpick label"), ph: q.placeholder, val: q.value, n: opts.length, first: opts.slice(0, 6), last: opts.slice(-3), quick: [...v.querySelectorAll(".quick")].map(b => [b.textContent, b.dataset.rel]) } : null,
+    ego: ego ? { me: [t(ego, ".me strong"), t(ego, ".me small")], in: side("in"), out: side("out") } : null,
+    sent: rs && rs.querySelector(".relsent") ? { h: t(rs, "h4"), when: t(rs, ".when"), rows: [...rs.querySelectorAll(".rrow")].map(r => { const st = r.querySelector("[data-s]");
+      return { kind: t(r, ".kind"), key: st.dataset.s, lang: st.lang, text: st.textContent, units: [...st.querySelectorAll(".u")].map(unit), basics: [...st.querySelectorAll(".b")].map(b => [b.dataset.b, b.textContent]),
+        gls: [...r.querySelectorAll(".gls .ge")].map(e => [e.tagName, e.textContent]) }; }) } : null };
+}"""
+WIRES = "(() => { const e = document.querySelector('#ego'); return e ? { narrow: e.classList.contains('narrow'), rows: e.querySelectorAll('.side li').length, paths: e.querySelectorAll('.wires path.wr').length, sel: e.querySelectorAll('.wires path.wr.sel').length, selRows: e.querySelectorAll('.side li.sel').length } : null; })()"
+HEADLESS = "[!!document.querySelector('.ghead'), (document.querySelector('#mini') || {}).textContent || '']"
+
+def rel(R):
+    """맞대결 화면. 선수 고르기, 양쪽의 줄(이름, 동사, 종류와 횟수), 선, 줄을 눌렀을 때 받아 오는 문장을 예전 화면과 견준다.
+    줄을 누르면 다른 경기를 부른다. 그 경기는 실제로 부르지 않고 여기서 지어낸 응답을 돌려준다. 실제 응답의 꼴은 받아 둔 10월 28일 경기의 응답으로 본다.
+    --rel-real을 주면 처음 두 장면(두 경기)만 실제 API로 받는다"""
+    env = R.env
+    EMPTY = {"known": {"en": [], "es": []}, "study": {"en": [], "es": []}, "read": []}
+    def rec(side, key):   # 공부 기록에서 아는 말, 공부할 말, 읽은 회만. 아직 아무것도 적지 않았으면 빈 기록으로 본다
+        v = side.js(f"JSON.parse(localStorage.getItem('{key}'))")
+        return {k: v[k] for k in EMPTY} if v else EMPTY
+    D = json.loads((ROOT / "web" / "relations.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))   # 이름, 동사, 횟수, 타석 번호만 든 파일이다
+    P, N = D["p"], D["names"]
+    LIVE = 849799   # 읽기 화면이 받는 10월 28일 경기
+    real, made = [], []   # 실제로 받아도 되는 경기(둘까지)와 지어낸 응답을 돌려준 경기
+    def allow(pk):   # --rel-real을 주었을 때만 두 경기까지 실제로 받는다
+        if not env.rel_real: return
+        if pk not in real: real.append(pk)
+        assert len(real) <= 2, "실제 API로는 두 경기까지만"
+    def kept(part):   # 읽기 화면이 받아 둔 10월 28일 경기의 응답 가운데 주소에 part가 든 것
+        return next((json.loads(body) for url, (st, body) in env.cache.items() if part in url and st == 200), None)
+    def lent(url):   # 맞대결만 부르는 주소 둘(영어 기록 문장, 경기 번호로 찾는 일정)을 받아 둔 응답으로 만든다. 꼴은 실제 응답 그대로다
+        if "/playByPlay" in url and "language=" not in url:
+            feed, es = kept(f"/game/{LIVE}/feed/live"), kept(f"/game/{LIVE}/playByPlay?language=es")
+            if not feed or not es: return None
+            en = {p["about"]["atBatIndex"]: p for p in feed["liveData"]["plays"]["allPlays"]}; out = json.loads(json.dumps(es))
+            for p in out["allPlays"]:
+                src = en[p["about"]["atBatIndex"]]["result"]
+                p["result"] = {k: src.get(k, v) for k, v in p["result"].items()}
+            return out
+        if "/schedule" in url:
+            day = ((kept("/schedule?sportId=1&date=") or {}).get("dates") or [None])[0]
+            return {"dates": [{"date": day["date"], "games": [g for g in day["games"] if g["gamePk"] == LIVE]}]} if day else None
+        return None
+    def scene_of(pid):   # 10월 28일 경기에서 그 선수가 나온 타석 하나와, 되도록 그 선수를 적은 캡션 하나
+        feed, con = kept(f"/game/{LIVE}/feed/live"), kept(f"/game/{LIVE}/content")
+        if not feed or not con: return None
+        ab = next((p["about"]["atBatIndex"] for p in feed["liveData"]["plays"]["allPlays"] if str(p["matchup"]["pitcher"]["id"]) == pid or str(p["matchup"]["batter"]["id"]) == pid), None)
+        items = [x for x in con["highlights"]["highlights"]["items"] if x.get("guid")]; last = N[pid].split()[-1]
+        cap = next((x for x in items if last in (x.get("title") or "") and (x.get("description") or "").strip() != (x.get("title") or "").strip()), None) or next((x for x in items if last in (x.get("title") or "")), None) or (items[0] if items else None)
+        return (ab, cap["guid"][:8]) if ab is not None and cap else None
+    def aim(side, pid, e, pk, ab, g8):   # 화면이 읽어 둔 자료에서 줄 하나가 가리키는 장면만 바꾼다. 파일은 그대로다
+        side.js(f"(() => {{ const x = window.RELATIONS.p[{json.dumps(pid)}][{json.dumps('ie' if e[0] == 'i' else 'oe')}][{int(e[1:])}]; x[3] = {pk}; x[4] = {ab}; x[5] = {json.dumps(g8)}; }})()")
+    def fake(pk, url):   # 지어낸 응답. 문장은 그 경기에서 이 자료가 가리키는 타석마다 한 줄씩이고, 선수 이름은 relations.js의 것이다
+        hits = [(pid, x, d) for pid, p in P.items() for d in ("ie", "oe") for x in p[d] if x[3] == pk]
+        if "/playByPlay" in url:
+            es = "language=es" in url; plays = {}
+            for pid, x, d in hits:
+                a, b = (N[str(x[0])], N[pid]) if d == "ie" else (N[pid], N[str(x[0])])
+                plays[x[4]] = {"result": {"description": (f"{b} se poncha tirándole. {a} lanza." if es else f"{b} strikes out swinging. {a} pitches.")}, "about": {"atBatIndex": x[4], "inning": 3, "isTopInning": x[4] % 2 == 0}}
+            return {"allPlays": list(plays.values())}
+        if "/content" in url:
+            es = "language=es" in url; items = {}
+            for pid, x, d in hits:
+                a, b = (N[str(x[0])], N[pid]) if d == "ie" else (N[pid], N[str(x[0])])
+                items[x[5]] = {"id": "made-" + x[5], "guid": x[5] + "-0000-0000", "title": (f"{a} poncha a {b}" if es else f"{a} strikes out {b}"), "description": (f"{a} poncha a {b} en la tercera entrada" if es else f"{a} strikes out {b} swinging in the 3rd inning")}
+            return {"highlights": {"highlights": {"items": list(items.values())}}}
+        return {"dates": [{"date": "2026-07-04", "games": [{"gamePk": pk, "teams": {"away": {"team": {"name": "Away Made"}}, "home": {"team": {"name": "Home Made"}}}}]}]}
+    def mock(route):
+        url = route.request.url; m = re.search(r"/game/(\d+)/|gamePk=(\d+)", url)
+        pk = int(m.group(1) or m.group(2)) if m else None
+        if pk == LIVE and ("gamePk=" in url or ("/playByPlay" in url and "language=" not in url)):
+            body = lent(url)
+            if body is not None: return route.fulfill(status=200, headers={"content-type": "application/json;charset=UTF-8", "access-control-allow-origin": "*"}, body=json.dumps(body, ensure_ascii=False))
+        if pk is None or pk == LIVE or pk in real: return env.handle(route)
+        if pk not in made: made.append(pk)
+        route.fulfill(status=200, headers={"content-type": "application/json;charset=UTF-8", "access-control-allow-origin": "*"}, body=json.dumps(fake(pk, url)))
+    def wait_rel(side): side.page.wait_for_selector("#ego", timeout=WAIT); side.page.wait_for_timeout(700)
+    def view(n, o): return [n.js(REL), n.card(), n.js(HEADLESS)], [o.js(REL), o.card(), o.js(HEADLESS)]
+    def both_click(n, o, sel, settle=1.3, scene=False):   # scene: 줄을 눌렀을 때. 그 장면의 문장(또는 못 받았다는 안내)이 나올 때까지 기다린다
+        for side, wait in ((n, settle), (o, 0.7)):
+            loc = side.page.locator(sel).first; loc.scroll_into_view_if_needed(); loc.click()
+            if scene: side.page.wait_for_selector("#relsent .relsent, #relsent .err", timeout=WAIT)
+            side.page.wait_for_timeout(int(wait * 1000))   # time.sleep으로는 응답을 돌려주는 쪽이 돌지 않는다
+    def edge_pk(pid, e): return P[pid]["ie" if e[0] == "i" else "oe"][int(e[1:])][3]
+    def wires(tag, n, want_sel):
+        w = n.js(WIRES)
+        R.ok(f"[맞대결 {tag}] 선: 줄마다 하나씩 긋고 고른 줄의 선만 굵다", w and not w["narrow"] and w["paths"] == w["rows"] and w["sel"] == w["selRows"] == want_sel, w)
+    # 읽기에서 탭을 눌러 들어온다. 보고 있던 경기에 나온 선수가 가운데에 선다
+    n = R.side(env.NEW + "#/read", "새 화면(맞대결)", route=mock); n.ready()
+    o = R.side(env.OLD + "?lang=en&tab=read", "예전 화면(맞대결)", route=mock); o.ready()
+    R.ok("[맞대결] 읽기 화면에서는 맞대결 자료를 읽지 않는다", not n.rels, n.rels)
+    s0 = rec(n, "pbw3")
+    n.page.click('#tabs .tab[href="#/rel"]'); o.page.click('#tabs [data-tab="rel"]'); wait_rel(n); wait_rel(o)
+    R.ok("[맞대결] 맞대결 화면을 처음 열 때 자료 파일을 한 번 읽는다", len(n.rels) == 1 and len(o.rels) == 1, [u.split("/")[-1].split("?")[0] for u in n.rels + o.rels])
+    R.check("[맞대결] 탭을 누른 뒤 부른 주소와 횟수 (더 부르지 않는다)", sorted(n.reqs), sorted(o.reqs))
+    a, b = view(n, o)
+    R.check("[맞대결 영어] 처음: 안내, 선수 고르기, 가운데 선수, 양쪽의 줄, 카드, 감춘 머리", a, b)
+    me = o.js("String(state.relId)")
+    R.ok("[맞대결 영어] 보고 있던 경기에 나온 선수가 가운데에 선다", me in P and a[0]["ego"]["me"][0] == N[me] and a[2] == [False, ""], [a[0]["ego"]["me"], a[2]])
+    R.check("[맞대결 영어] 탭", n.js(TABS_N), o.js(TABS_O))
+    print("    가운데:", a[0]["ego"]["me"], "| 왼쪽", len(a[0]["ego"]["in"]["rows"]), "줄, 오른쪽", len(a[0]["ego"]["out"]["rows"]), "줄 | 찾는 목록", a[0]["pick"]["n"], "명 | 바로 고르는 단추", [x[0] for x in a[0]["pick"]["quick"]])
+    wires("영어", n, 0); n.shot("rel-1-first")
+    # 실제 응답의 꼴: 줄 하나가 10월 28일 경기의 장면을 가리키게 하고 누른다. 받아 둔 응답을 돌려주므로 더 부르지 않는다
+    sc = scene_of(me); e0 = "i0" if a[0]["ego"]["in"]["rows"] else "o0"
+    if R.ok("[맞대결 실제 응답] 받아 둔 10월 28일 경기에 그 선수의 타석과 캡션이 있다", sc is not None, sc):
+        before = len(env.real)
+        for side in (n, o): aim(side, me, e0, LIVE, sc[0], sc[1])
+        bn, bo = len(n.reqs), len(o.reqs)
+        both_click(n, o, f'.side [data-e="{e0}"]', 2.2, scene=True)
+        R.check("[맞대결 실제 응답] 줄을 누르면 부르는 주소와 횟수 (그 경기의 주소 다섯 개)", sorted(n.reqs[bn:]), sorted(o.reqs[bo:]))
+        R.ok("[맞대결 실제 응답] 주소 다섯 개를 한 번씩 부른다", len(n.reqs[bn:]) == 5 and len(set(n.reqs[bn:])) == 5 and all(str(LIVE) in u for u in n.reqs[bn:]), [u.split("?")[0] for u in n.reqs[bn:]])
+        x, y = view(n, o)
+        R.check("[맞대결 실제 응답] 고른 줄, 카드, 그 장면의 기록 문장과 캡션", x, y)
+        rows = x[0]["sent"]["rows"] if x[0]["sent"] else []
+        R.ok("[맞대결 실제 응답] 기록 문장과 캡션이 나오고 날짜와 회, 두 팀이 붙는다", [r["kind"] for r in rows][:2] == ["기록 문장", "캡션"] and "2026-10-28" in x[0]["sent"]["when"] and "회" in x[0]["sent"]["when"] and " 대 " in x[0]["sent"]["when"],
+             [[r["kind"] for r in rows], sum(len(r["units"]) for r in rows), "표현"])
+        wires("실제 응답", n, 1); n.shot("rel-real-shape")
+        n.js("document.querySelector('#relsent').scrollIntoView({ block: 'end' })"); n.page.wait_for_timeout(300); n.shot("rel-real-scene"); n.js("window.scrollTo(0, 0)")
+        if R.ok("[맞대결 실제 응답] 문장에 누를 말이 있다", n.page.locator("#relsent .u").count() > 0 and n.page.locator("#relsent .u").count() == o.page.locator("#relsent .u").count(), n.page.locator("#relsent .u").count()):
+            both_click(n, o, "#relsent .u", 1.6)
+            x, y = view(n, o); R.check("[맞대결 실제 응답] 문장 속의 말을 누르면 뜻풀이 줄과 카드", x, y)
+            R.ok("[맞대결 실제 응답] 뜻풀이 줄이 붙고 공부 기록은 그대로다", any(r["gls"] for r in x[0]["sent"]["rows"]) and rec(n, "pbw3") == s0 and rec(o, "pbw2") == s0, [r["gls"] for r in x[0]["sent"]["rows"] if r["gls"]][:1])
+        n.page.click("#both"); o.page.click("#both"); n.page.wait_for_timeout(1100); o.page.wait_for_timeout(600)
+        x, y = view(n, o); R.check("[맞대결 실제 응답] 두 언어 같이 보기를 켜면 스페인어 기록 문장과 캡션이 붙는다", x, y)
+        R.ok("[맞대결 실제 응답] 스페인어 줄이 붙는다", any(r["lang"] == "es" for r in x[0]["sent"]["rows"]), [(r["kind"], r["lang"]) for r in x[0]["sent"]["rows"]])
+        n.js("document.querySelector('#relsent').scrollIntoView({ block: 'end' })"); n.page.wait_for_timeout(300); n.shot("rel-real-scene-both"); n.js("window.scrollTo(0, 0)")
+        n.page.click("#both"); o.page.click("#both"); n.page.wait_for_timeout(900); o.page.wait_for_timeout(500)
+        R.ok("[맞대결 실제 응답] 그동안 API를 실제로 더 부르지 않는다", len(env.real) == before and len(n.reqs) == bn + 5 and len(o.reqs) == bo + 5, [len(env.real) - before, len(n.reqs) - bn, len(o.reqs) - bo])
+    # 바로 고르는 단추
+    both_click(n, o, '.quick[data-rel="660271"]')
+    a, b = view(n, o); R.check("[맞대결 영어] 바로 고르는 단추를 누르면 그 선수가 가운데로 온다", a, b)
+    wires("영어, 선수를 바꾼 뒤", n, 0)
+    # 동사를 누른다: 줄이 골라지고 카드가 열리고 그 장면의 문장을 받아 온다 (실제 API, 첫째 경기)
+    pk1 = edge_pk("660271", "i0"); allow(pk1); bn, bo = len(n.reqs), len(o.reqs)
+    both_click(n, o, '.side [data-e="i0"]', 2.6, scene=True)
+    R.check("[맞대결 영어] 동사를 누르면 부르는 주소와 횟수 (그 경기의 주소 다섯 개)", sorted(n.reqs[bn:]), sorted(o.reqs[bo:]))
+    R.ok("[맞대결 영어] 그 경기의 주소 다섯 개를 한 번씩 부른다", len(n.reqs[bn:]) == 5 and all(str(pk1) in u for u in n.reqs[bn:]), [u.split("?")[0] for u in n.reqs[bn:]])
+    a, b = view(n, o)
+    R.check("[맞대결 영어] 동사를 누른 뒤: 고른 줄, 카드, 그 장면의 기록 문장과 캡션", a, b)
+    R.ok("[맞대결 영어] 문장이 나오고 카드가 열린다", a[0]["sent"] is not None and len(a[0]["sent"]["rows"]) >= 1 and a[1]["idle"] is False, [a[0]["sent"]["h"] if a[0]["sent"] else None, len(a[0]["sent"]["rows"]) if a[0]["sent"] else 0])
+    print("    장면:", a[0]["sent"]["h"], "|", a[0]["sent"]["when"][:60], "| 줄", [r["kind"] for r in a[0]["sent"]["rows"]])
+    wires("영어, 줄을 고른 뒤", n, 1); n.shot("rel-2-edge")
+    R.check("[맞대결 영어] 줄을 눌러도 공부 기록은 그대로다 (새 pbw3 = 예전 pbw2)", rec(n, "pbw3"), rec(o, "pbw2"))
+    R.ok("[맞대결 영어] 공부 기록이 들어올 때와 같다", rec(n, "pbw3") == s0, "")
+    # 받아 온 문장 속의 말을 누른다: 뜻풀이 줄과 카드는 나오지만 공부 기록에는 넣지 않는다
+    if R.ok("[맞대결 영어] 받아 온 문장에 누를 말이 있다", n.page.locator("#relsent .u").count() > 0 and n.page.locator("#relsent .u").count() == o.page.locator("#relsent .u").count(), n.page.locator("#relsent .u").count()):
+        both_click(n, o, "#relsent .u", 1.6)
+        a, b = view(n, o); R.check("[맞대결 영어] 문장 속의 말을 누르면 뜻풀이 줄과 카드", a, b)
+        R.ok("[맞대결 영어] 문장 속의 말을 눌러도 공부 기록은 그대로다", rec(n, "pbw3") == s0 and rec(o, "pbw2") == s0, "")
+    # 같은 줄을 다시 눌러도, 탭을 다녀와도 그 경기를 다시 부르지 않는다
+    bn, bo = len(n.reqs), len(o.reqs)
+    both_click(n, o, '.side [data-e="i0"]', 1.2, scene=True)
+    n.page.click('#tabs .tab[href="#/read"]'); o.page.click('#tabs [data-tab="read"]'); n.page.wait_for_timeout(900); o.page.wait_for_timeout(400)
+    R.check("[맞대결 영어] 읽기로 돌아가면 머리와 작은 진도가 다시 보인다", [n.head(), n.js(MINI)], [o.head(), o.js(MINI)])
+    n.page.click('#tabs .tab[href="#/rel"]'); o.page.click('#tabs [data-tab="rel"]'); wait_rel(n); wait_rel(o); n.page.wait_for_timeout(700)
+    a, b = view(n, o); R.check("[맞대결 영어] 다녀와도 가운데 선수, 고른 줄, 문장이 그대로다", a, b)
+    R.ok("[맞대결 영어] 받아 둔 경기는 다시 부르지 않는다", len(n.reqs) == bn and len(o.reqs) == bo and len(n.rels) == 1, [len(n.reqs) - bn, len(o.reqs) - bo, len(n.rels)])
+    # 이름을 누른다: 그 선수가 가운데로 온다
+    nm = n.js("(document.querySelector('.side .pl[data-rel]') || { dataset: {} }).dataset.rel || null")
+    if R.ok("[맞대결 영어] 줄에 누를 수 있는 이름이 있다", bool(nm), nm):
+        both_click(n, o, f'.side .pl[data-rel="{nm}"]')
+        a, b = view(n, o); R.check("[맞대결 영어] 이름을 누르면 그 선수가 가운데로 오고 고른 줄과 문장은 사라진다", a, b)
+        R.ok("[맞대결 영어] 가운데가 누른 선수다", a[0]["ego"]["me"][0] == N[nm] and a[0]["sent"] is None, a[0]["ego"]["me"])
+    # 둘째 경기 (실제 API): Aaron Judge가 한 일의 첫 줄
+    both_click(n, o, '.quick[data-rel="592450"]')
+    pk2 = edge_pk("592450", "o0"); allow(pk2); bn, bo = len(n.reqs), len(o.reqs)
+    both_click(n, o, '.side [data-e="o0"]', 2.6, scene=True)
+    R.check("[맞대결 영어] 다른 선수의 줄: 부르는 주소와 횟수", sorted(n.reqs[bn:]), sorted(o.reqs[bo:]))
+    a, b = view(n, o); R.check("[맞대결 영어] 다른 선수의 줄: 고른 줄, 카드, 문장", a, b)
+    print("    장면:", a[0]["sent"]["h"] if a[0]["sent"] else None, "| 줄", [r["kind"] for r in a[0]["sent"]["rows"]] if a[0]["sent"] else [])
+    # 두 언어 같이 보기를 켜면 다른 언어의 문장도 붙는다. 언어를 바꾸면 동사가 스페인어 꼴로 바뀐다
+    n.page.click("#both"); o.page.click("#both"); n.page.wait_for_timeout(1100); o.page.wait_for_timeout(600)
+    a, b = view(n, o); R.check("[맞대결] 두 언어 같이 보기를 켜면 문장에 다른 언어가 붙는다", a, b)
+    n.page.click('.seg button:has-text("스페인어")'); o.page.click('[data-setlang="es"]'); n.page.wait_for_timeout(1300); o.page.wait_for_timeout(600)
+    a, b = view(n, o); R.check("[맞대결] 스페인어로 바꾸면 동사가 스페인어 꼴로 바뀐다", a, b)
+    R.ok("[맞대결] 언어와 두 언어를 바꾸는 동안 더 부르지 않는다", len(n.reqs) == bn + 5 and len(o.reqs) == bo + 5, [len(n.reqs) - bn, len(o.reqs) - bo])
+    n.shot("rel-3-es-both")
+    # 스페인어에서 다른 줄들 (지어낸 응답). 사전에 없는 동사는 단추로 보인다
+    n.page.click("#both"); o.page.click("#both"); n.page.wait_for_timeout(700); o.page.wait_for_timeout(400)
+    for e in ("i0", "i1", "o1"):
+        if not n.page.locator(f'.side [data-e="{e}"]').count(): continue
+        bn, bo = len(n.reqs), len(o.reqs)
+        both_click(n, o, f'.side [data-e="{e}"]', 1.8, scene=True)
+        R.check(f"[맞대결 스페인어] {e} 줄: 부르는 주소와 횟수", sorted(n.reqs[bn:]), sorted(o.reqs[bo:]))
+        a, b = view(n, o); R.check(f"[맞대결 스페인어] {e} 줄: 고른 줄, 카드, 문장", a, b)
+    if n.page.locator("#relsent .b").count():
+        both_click(n, o, "#relsent .b", 0.8)
+        a, b = view(n, o); R.check("[맞대결 스페인어] 문장 속의 기초 낱말을 누르면 뜻풀이 줄", a, b)
+    R.check("[맞대결] 끝까지 공부 기록은 그대로다", rec(n, "pbw3"), rec(o, "pbw2"))
+    R.ok("[맞대결] 공부 기록이 들어올 때와 같다 (언어 설정만 빼고)", rec(n, "pbw3") == s0, "")
+    # 선수 찾기
+    for side in (n, o): side.page.fill("#relq", "tarik skubal"); side.page.wait_for_timeout(900)
+    a, b = view(n, o); R.check("[맞대결] 찾는 칸에 이름을 적으면 그 선수가 가운데로 온다", a, b)
+    R.ok("[맞대결] 찾은 선수가 가운데에 서고 칸은 비워진다", a[0]["ego"]["me"][0] == "Tarik Skubal" and a[0]["pick"]["val"] == "", [a[0]["ego"]["me"][0], a[0]["pick"]["val"]])
+    for side in (n, o): side.page.fill("#relq", "nobody at all"); side.page.keyboard.press("Tab"); side.page.wait_for_timeout(500)
+    pn, po = n.js(REL)["pick"], o.js(REL)["pick"]
+    R.check("[맞대결] 목록에 없는 이름을 적고 나가면 칸을 비우고 안내한다", [pn["ph"], pn["val"]], [po["ph"], po["val"]])
+    n.close(); o.close()
+    # 바로 열기: ?tab=rel&player=
+    q = "?lang=en&tab=rel&player=673490"
+    n = R.side(env.NEW + q, "새 화면(맞대결 바로 열기)", route=mock); o = R.side(env.OLD + q, "예전 화면(맞대결 바로 열기)", route=mock); wait_rel(n); wait_rel(o); n.page.wait_for_timeout(1200); o.page.wait_for_timeout(800)
+    R.check("[맞대결 바로 열기] 부르는 주소와 횟수", sorted(n.reqs), sorted(o.reqs))
+    a, b = view(n, o); R.check("[맞대결 바로 열기] ?tab=rel&player=로 열면 그 선수가 가운데에 선다", a, b)
+    R.ok("[맞대결 바로 열기] 주소가 #/rel이고 가운데가 그 선수다", n.js("location.hash") == "#/rel" and a[0]["ego"]["me"][0] == N["673490"], [n.js("location.hash"), a[0]["ego"]["me"]])
+    n.close(); o.close()
+    # 가운데에 세울 수 없는 선수. API를 막아 두면 두 화면 모두 그 뒤로 다시 그리지 않는다
+    out = next(k for k in N if k not in P)
+    q = f"?lang=en&tab=rel&player={out}"
+    n = R.side(env.NEW + q, "새 화면(세울 수 없는 선수)", block=True); o = R.side(env.OLD + q, "예전 화면(세울 수 없는 선수)", block=True); wait_rel(n); wait_rel(o)
+    a, b = n.js(REL), o.js(REL)
+    R.check("[맞대결] 가운데에 세울 수 없는 선수면 안내하고 다른 선수를 세운다", a, b)
+    R.ok("[맞대결] 그 선수의 이름으로 안내한다", len(a["errs"]) == 1 and a["errs"][0].startswith(N[out] + "는 "), a["errs"])
+    # 그때 줄을 누르면 받지 못했다고 알린다 (API가 막혀 있다)
+    both_click(n, o, '.side [data-e]', 1.2, scene=True)
+    a, b = n.js(REL), o.js(REL)
+    R.check("[맞대결] 문장을 받지 못하면 그 자리에 알린다", [x.split(" (")[0] + x.split("). ")[-1] for x in a["errs"]], [x.split(" (")[0] + x.split("). ")[-1] for x in b["errs"]])
+    print("    안내:", [x[:24] for x in a["errs"]])
+    n.close(); o.close()
+    # 자료 파일을 찾지 못했을 때
+    q = "?lang=en&tab=rel&rel=nothing-here.js"
+    n = R.side(env.NEW + q, "새 화면(자료 없음)", block=True); o = R.side(env.OLD + q, "예전 화면(자료 없음)", block=True); n.page.wait_for_timeout(2500); o.page.wait_for_timeout(1500)
+    a, b = n.js(REL), o.js(REL)
+    R.check("[맞대결] 자료 파일을 찾지 못하면 알린다 (안내의 첫 문장)", [x.split(". ")[0] for x in a["notes"]], [x.split(". ")[0] for x in b["notes"]])
+    print("    안내:", a["notes"], "| 예전:", b["notes"])
+    n.close(); o.close()
+    # 스페인어로 바로 열기
+    q = "?lang=es&tab=rel&player=660271"
+    n = R.side(env.NEW + q, "새 화면(맞대결 스페인어)", route=mock); o = R.side(env.OLD + q, "예전 화면(맞대결 스페인어)", route=mock); wait_rel(n); wait_rel(o); n.page.wait_for_timeout(1200); o.page.wait_for_timeout(800)
+    a, b = view(n, o); R.check("[맞대결 스페인어] 처음: 동사의 꼴, 위의 요약, 양쪽의 줄", a, b)
+    kinds = sorted({k[0] for sd in ("in", "out") for r in a[0]["ego"][sd]["rows"] for k in r["kids"]})
+    print("    줄의 조각:", kinds, "| 왼쪽 요약:", a[0]["ego"]["in"]["head"][:60])
+    n.close(); o.close()
+    # 좁은 화면: 선 없이 목록으로
+    vp = dict(viewport=(390, 844), device_scale_factor=2)
+    q = "?lang=en&tab=rel&player=660271"
+    n = R.side(env.NEW + q, "새 화면(맞대결 좁은 화면)", route=mock, **vp); o = R.side(env.OLD + q, "예전 화면(맞대결 좁은 화면)", route=mock, **vp); wait_rel(n); wait_rel(o); n.page.wait_for_timeout(1200); o.page.wait_for_timeout(800)
+    w = n.js(OVER); R.ok("[맞대결 좁은 화면] 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    R.check("[맞대결 좁은 화면] 처음: 선수 고르기, 가운데 선수, 양쪽의 줄", n.js(REL), o.js(REL))
+    wn, wo = n.js(WIRES), o.js(WIRES)
+    R.ok("[맞대결 좁은 화면] 선 없이 목록으로만 보인다 (예전 화면도 그렇다)", wn["narrow"] and wn["paths"] == 0 and wo["narrow"] and wo["paths"] == 0, [wn, wo])
+    n.js("document.querySelector('#ego').scrollIntoView({block:'start'})"); n.page.wait_for_timeout(300); n.shot("rel-4-narrow")
+    both_click(n, o, '.side [data-e="i0"]', 1.8, scene=True)
+    R.check("[맞대결 좁은 화면] 줄을 누르면 문장이 나오고 카드가 올라온다", [n.js(REL), n.card(), n.js(SHEET)], [o.js(REL), o.card(), o.js(SHEET)])
+    w = n.js(OVER); R.ok("[맞대결 좁은 화면] 누른 뒤에도 옆으로 넘치지 않는다", w[0] <= w[1], w)
+    n.close(); o.close()
+    # 키보드
+    n = R.side(env.NEW + "?lang=en&tab=rel&player=660271", "새 화면(맞대결 키보드)", route=mock); wait_rel(n); n.page.wait_for_timeout(1000)
+    n.page.locator('.side [data-e="o0"]').focus(); n.page.keyboard.press("Enter"); n.page.wait_for_timeout(1500)
+    x = n.js(REL)
+    R.ok("[맞대결 키보드] 동사에 초점을 두고 Enter를 누르면 그 줄이 골라지고 문장이 나온다", x["sent"] is not None and any(r["sel"] for r in x["ego"]["out"]["rows"]), x["sent"]["h"] if x["sent"] else None)
+    n.page.locator('.side .pl[data-rel]').first.focus(); who = n.js("document.activeElement.textContent"); n.page.keyboard.press("Enter"); n.page.wait_for_timeout(900)
+    R.ok("[맞대결 키보드] 이름에 초점을 두고 Enter를 누르면 그 선수가 가운데로 온다", n.js(REL)["ego"]["me"][0] == who, who)
+    at = n.js("[document.activeElement.className, getComputedStyle(document.activeElement).outlineStyle]")
+    R.ok("[맞대결 키보드] 그때 초점이 가운데 선수로 옮겨 가고 테두리가 보인다", at[0] == "me" and at[1] != "none", at)
+    n.page.keyboard.press("Tab"); nxt = n.js("[document.activeElement.closest('.side.out') !== null, document.activeElement.dataset.e || document.activeElement.dataset.rel || '']")
+    R.ok("[맞대결 키보드] 거기서 Tab을 누르면 오른쪽 첫 줄로 간다", nxt[0] and nxt[1] != "", nxt)
+    n.page.fill("#relq", "aaron judge"); n.page.wait_for_timeout(900)
+    R.ok("[맞대결 키보드] 이름을 적어 찾은 뒤에도 초점이 찾는 칸에 남고 칸은 비워진다", n.js(REL)["ego"]["me"][0] == "Aaron Judge" and n.js("[document.activeElement.id, document.activeElement.value]") == ["relq", ""], n.js("[document.activeElement.id, document.activeElement.value]"))
+    n.page.locator('.side [data-e="i0"]').focus(); n.page.keyboard.press("ArrowRight"); n.page.wait_for_timeout(200)
+    mv = n.js("[document.activeElement.matches('.u'), document.activeElement.dataset.e || '']")
+    R.ok("[맞대결 키보드] 동사에서 오른쪽 화살표를 누르면 다음 동사로 간다", mv[0] and mv[1] == "i1", mv)
+    n.close()
+    # 움직임
+    got = {}
+    for label, opts in [("줄임", dict(reduced_motion="reduce")), ("보통", dict(reduced_motion="no-preference"))]:
+        n = R.side(env.NEW + "?lang=en&tab=rel&player=660271", f"새 화면(맞대결, 움직임 {label})", route=mock, **opts); wait_rel(n); n.page.wait_for_timeout(1200)
+        got[label] = n.js("""async () => { document.querySelector('.quick[data-rel="592450"]').click(); await new Promise(r => setTimeout(r, 80));
+          return { op: Math.round(100 * +getComputedStyle(document.querySelector('#ego')).opacity) / 100, running: document.getAnimations().length, paths: document.querySelectorAll('.wires path.wr').length }; }""")
+        if label == "보통":
+            n.page.click('#tabs .tab[href="#/read"]'); n.page.wait_for_timeout(900); tl = n.js(BEATS, '#tabs .tab[href="#/rel"]')
+            most = max(len(g) for _, g in tl); last = max((t for t, g in tl if g), default=0)
+            R.ok("[맞대결 움직임] 맞대결로 옮길 때 한 번에 움직이는 것이 셋을 넘지 않는다", most <= 3 and last <= 1200, f"가장 많을 때 {most}개, 끝난 때 {last}ms, 움직인 것 {sorted({x for _, g in tl for x in g})}")
+            n.page.wait_for_timeout(600); tl = n.js(BEATS, '.side [data-e="i0"]')
+            most = max(len(g) for _, g in tl); own = max((t for t, g in tl if any(not x.startswith("chip:") for x in g)), default=0); last = max((t for t, g in tl if g), default=0)
+            R.ok("[맞대결 움직임] 줄을 눌렀을 때 한 번에 움직이는 것이 셋을 넘지 않는다", most <= 3 and own <= 900, f"가장 많을 때 {most}개, 줄과 카드와 막대가 끝난 때 {own}ms, 카드의 관련 표현까지 끝난 때 {last}ms, 움직인 것 {sorted({x.split(':')[0] for _, g in tl for x in g})}")
+            steps = []
+            for t, g in tl:
+                if not steps or steps[-1][1] != g: steps.append((t, g))
+            print("      " + " → ".join(f"{t}ms {'+'.join(g) or '없음'}" for t, g in steps[:30]))
+        n.close()
+    R.ok("[맞대결 움직임] 줄임: 선수를 바꾸자마자 다 보인다", got["줄임"]["op"] == 1 and got["줄임"]["running"] == 0 and got["줄임"]["paths"] > 0, got["줄임"])
+    R.ok("[맞대결 움직임] 보통: 선수를 바꾼 직후에는 나타나는 중이고 선은 이미 그어져 있다", got["보통"]["op"] < 1 and got["보통"]["running"] > 0 and got["보통"]["paths"] > 0, got["보통"])
+    print(f"    실제로 받아도 되는 경기 {len(real)}개 {real}, 지어낸 응답을 돌려준 경기 {len(made)}개")
+
+HOME = """() => {
+  const norm = s => s.replace(/\\s+/g, " ").trim(), m = document.querySelector("main.home").cloneNode(true);
+  m.querySelectorAll(".check b").forEach(b => b.remove());   // 점검표의 표시와 그 아래 한 줄은 달라도 된다
+  const chk = m.querySelector(".check"); if (chk && chk.nextElementSibling && chk.nextElementSibling.matches("p.lead")) chk.nextElementSibling.remove();
+  return { secs: [...m.children].map(x => norm(x.textContent)), cards: [...m.querySelectorAll(".four > li")].map(li => norm(li.textContent)),
+    links: [...m.querySelectorAll("a, button")].map(e => [e.tagName, norm(e.textContent), e.getAttribute("href") || ""]), imgs: m.querySelectorAll("img").length, top: norm(document.querySelector("header") ? document.querySelector("header").textContent : "") };
+}"""
+FLIP = "[...document.querySelectorAll('.four .flip')].map(b => [b.getAttribute('aria-pressed'), b.querySelector('.back').getAttribute('aria-hidden'), b.querySelector('.back').textContent.replace(/\\s+/g, ' ').trim()])"
+SPOT = "(() => { const u = document.querySelector('.u.sel'), s = u && u.closest('[data-s]'); return { word: u ? [u.dataset.id, u.textContent, u.className] : null, gls: s && s.parentElement.querySelector('.gls') ? s.parentElement.querySelector('.gls').textContent.replace(/\\s+/g, ' ').trim() : null }; })()"
+
+def path(R):
+    """발표에서 누를 길(03 보고서 2절의 1번부터 9번)을 지금 올라가 있는 묶음(--live)과 새로 묶은 것(--preview)에서 그대로 눌러 견준다.
+    두 쪽 다 새 화면이다. 달라도 되는 것은 탭의 "옮기는 중" 딱지, 첫 화면 점검표의 표시와 그 아래 한 줄, 읽기 화면 맨 끝의 안내 자리뿐이라 그것들은 견주지 않는다"""
+    env = R.env
+    if not env.LIVE: print("    --live(올라가 있는 묶음을 연 주소)를 주지 않아 건너뜁니다"); return
+    a = R.side(env.PREVIEW, "새 묶음(발표의 길)"); b = R.side(env.LIVE, "올라가 있는 묶음(발표의 길)")
+    for x in (a, b): x.page.wait_for_selector("main.home .four", timeout=WAIT); x.page.wait_for_timeout(1800)
+    R.check("[발표의 길 1~3] 첫 화면의 글, 카드 넷, 단추와 가는 곳, 그림의 수", a.js(HOME), b.js(HOME))
+    for x in (a, b): x.page.locator(".four .flip").first.hover(); x.page.wait_for_timeout(700)
+    fa, fb = a.js(FLIP), b.js(FLIP)
+    R.check("[발표의 길 2] lays out 카드에 마우스를 올리면 뒤집히고 뒷면의 글이 같다", fa, fb)
+    R.ok("[발표의 길 2] 첫 카드만 뒤집혀 있다", [x[0] for x in fa] == ["true", "false", "false", "false"], [x[0] for x in fa])
+    R.ok("[발표의 길 1~3] 첫 화면에서는 API를 부르지 않는다", not a.reqs and not b.reqs, [len(a.reqs), len(b.reqs)])
+    a.shot("path-1-home")
+    for x in (a, b): x.page.locator('main.home a.btn[href="#/read"]').first.click(); x.ready()
+    R.check("[발표의 길 4] 그날의 경기 읽기: 부르는 주소와 횟수", sorted(a.reqs), sorted(b.reqs))
+    ea, eb = a.ex(), b.ex()
+    R.check("[발표의 길 4] 경기 머리와 점수판", ea["head"], eb["head"])
+    R.check("[발표의 길 4] 전 타석의 문장, 표현의 자리와 열쇠와 표시", [h["pas"] for h in ea["halves"]], [h["pas"] for h in eb["halves"]])
+    R.check("[발표의 길 4] 탭의 이름과 차례, 고른 탭, 탭 오른쪽의 작은 진도", [a.js(TABS_N), a.js(MINI)], [b.js(TABS_N), b.js(MINI)])
+    for x in (a, b): x.page.locator('[data-jump="3B"]').first.click(); x.page.wait_for_timeout(1300)
+    ya, yb = a.js("Math.round(document.querySelector('#h-3B').getBoundingClientRect().top)"), b.js("Math.round(document.querySelector('#h-3B').getBoundingClientRect().top)")
+    R.ok("[발표의 길 5] 점수판에서 TB의 3회 칸을 누르면 3회말로 내려간다 (두 묶음에서 같은 자리)", abs(ya - yb) <= 1 and 0 <= ya < 200, [ya, yb])
+    for i, (name, sel, hk) in enumerate(TARGETS):
+        for x in (a, b): x.click(sel, 1.9)
+        sa, ca = a.js(SPOT), a.card()
+        R.check(f"[발표의 길 {(5, 7, 8)[i]}] {name}: 밑줄과 뜻풀이 줄, 카드의 내용과 차례, 작은 진도", [sa, ca, a.js(MINI), a.head()], [b.js(SPOT), b.card(), b.js(MINI), b.head()])
+        R.ok(f"[발표의 길 {(5, 7, 8)[i]}] {name}: 그 말에 밑줄이 그어지고 뜻풀이 줄이 나오고 카드가 열린다", bool(sa["word"]) and " sel" in sa["word"][2] and bool(sa["gls"]) and ca["idle"] is False, [sa["word"][1] if sa["word"] else None, len(sa["gls"] or ""), a.js(MINI)])
+        if i == 0:
+            a.shot("path-5-lays-out")
+            for x in (a, b): x.click('#card [data-chip="en:dive|V"]', 1.6)
+            R.check("[발표의 길 6] 카드에서 dives를 누르면 그 말의 카드로 넘어간다", a.card(), b.card())
+            R.ok("[발표의 길 6] 넘어간 카드가 dive의 카드다", a.card()["idle"] is False and "dive" in json.dumps(a.card(), ensure_ascii=False), "")
+    for x in (a, b): x.click('[data-done="9B"]', 1.2)
+    ea, eb = a.ex(), b.ex()
+    R.check("[발표의 길 9] 이 회 다 읽었어요: 9회말의 표시와 회 끝", [[h["pas"], h["hend"]] for h in ea["halves"] if h["key"] == "9B"], [[h["pas"], h["hend"]] for h in eb["halves"] if h["key"] == "9B"])
+    R.check("[발표의 길 9] 점수판의 그 칸과 경기 머리", ea["head"], eb["head"])
+    R.check("[발표의 길] 끝난 뒤의 공부 기록 (두 묶음 모두 pbw3)", store(a, "pbw3"), store(b, "pbw3"))
+    R.check("[발표의 길] 그동안 부른 주소와 횟수", sorted(a.reqs), sorted(b.reqs))
+    a.shot("path-9-done"); a.close(); b.close()
+
 def preview(R):
     """묶은 결과(저장소 밖의 폴더에 묶어 vite preview로 연 것, 4173번)를 예전 화면과 견준다"""
     env = R.env; base = env.PREVIEW
     h = R.side(base, "묶은 화면(첫 화면)", block=True); time.sleep(1.5)
     fonts = h.js("[...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/\"/g, '') + ' ' + f.weight).filter((v, i, a) => a.indexOf(v) === i).sort()")
     R.ok("묶은 첫 화면: 글꼴 넷이 올라오고 그림 열한 장이 다 보인다", len(fonts) >= 4 and h.js("[...document.images].every(i => i.complete && i.naturalWidth > 0) && document.images.length") == 8 + 3, [fonts, h.js("document.images.length")])
+    lst = h.js("[...document.querySelectorAll('.check li')].map(li => [li.querySelector('strong').textContent, li.querySelector('b').textContent])")
+    line = "옮기는 중인 화면은 하나씩 옮겨 채웁니다." in h.js("document.querySelector('main').textContent")
+    R.ok("묶은 첫 화면: 점검표가 옮긴 화면을 옮김으로 적고, 그 아래 한 줄은 남은 화면이 있을 때만 보인다", len(lst) == 6 and [x[0] for x in lst if x[1] != "옮김"] == [name for name, rid in TODO] and line == bool(TODO), [lst, line])
     R.ok("묶은 첫 화면: API를 부르지 않는다", not h.reqs, len(h.reqs)); h.shot("preview-home"); h.close()
     n = R.side(base + "#/read", "묶은 화면(읽기)"); n.ready()
     o = R.side(env.OLD + "?lang=en&tab=read", "예전 화면(묶은 화면과 견주기)"); o.ready()
@@ -1115,9 +1464,17 @@ def preview(R):
     R.check("묶은 화면: 문제의 차례, 문장, 보기의 차례", n.js(QUIZ), o.js(QUIZ))
     for side, wait in ((n, 1.2), (o, 0.4)): side.js(QCLICK, [0, ".opts .opt:nth-child(2)"]); time.sleep(wait)
     R.check("묶은 화면: 문제에 답한 뒤의 표시, 머리, 공부 기록", [n.js(QUIZ), n.head(), store(n, "pbw3")], [o.js(QUIZ), o.head(), store(o, "pbw2")])
-    n.shot("preview-quiz"); n.close(); o.close()
+    n.shot("preview-quiz")
+    R.ok("묶은 화면: 맞대결을 열기 전에는 맞대결 자료를 읽지 않는다", not n.rels, n.rels)
+    n.page.click('#tabs .tab[href="#/rel"]'); o.page.click('#tabs [data-tab="rel"]'); n.page.wait_for_selector("#ego", timeout=WAIT); o.page.wait_for_selector("#ego", timeout=WAIT); n.page.wait_for_timeout(900)
+    R.ok("묶은 화면: 맞대결을 열 때 따로 묶인 자료를 한 번 읽는다", len(n.rels) == 1 and "/assets/relations-" in n.rels[0], [u.split("/")[-1] for u in n.rels])
+    R.check("묶은 화면: 맞대결의 선수 고르기, 가운데 선수, 양쪽의 줄", n.js(REL), o.js(REL))
+    w = n.js(WIRES); R.ok("묶은 화면: 맞대결의 선이 줄마다 그어진다", w and not w["narrow"] and w["paths"] == w["rows"] > 0, w)
+    src = json.loads((ROOT / "web" / "relations.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";")); got = json.loads(n.js("JSON.stringify(window.RELATIONS)"))
+    R.ok("묶은 화면: 따로 묶인 맞대결 자료의 내용이 web/relations.js와 같다", got == src, f"선수 {len(got['p'])}명, 이름 {len(got['names'])}개, 동사 {len(got['verbs'])}개")
+    n.shot("preview-rel"); n.close(); o.close()
 
-SECTIONS = {"en": en, "es": es, "both": both, "fail": fail, "narrow": narrow, "mid": mid, "keys": keys, "motion": motion, "beats": beats, "pick": pick, "recap": recap, "prep": prep, "quiz": quiz, "preview": preview}
+SECTIONS = {"en": en, "es": es, "both": both, "fail": fail, "narrow": narrow, "mid": mid, "keys": keys, "motion": motion, "beats": beats, "pick": pick, "recap": recap, "prep": prep, "quiz": quiz, "rel": rel, "preview": preview, "path": path}
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -1126,17 +1483,19 @@ class Env: pass
 
 def main():
     ap = argparse.ArgumentParser(description="예전 화면(web/)과 새 화면(app/)을 같은 경기로 견준다. MLB Stats API를 부른다.")
-    ap.add_argument("sections", nargs="*", help="돌릴 것. 비우면 preview를 뺀 전부")
+    ap.add_argument("sections", nargs="*", help="돌릴 것. 비우면 preview와 path를 뺀 전부")
     ap.add_argument("--new", default="http://localhost:5173/", help="새 화면의 주소 (npm run dev)")
     ap.add_argument("--preview", default="http://localhost:4173/", help="묶은 화면의 주소 (npm run preview)")
     ap.add_argument("--shots", help="화면 그림을 남길 폴더. 저장소 밖이어야 한다")
     ap.add_argument("--cache", help="받은 응답을 두고 다시 쓸 폴더. 저장소 밖이어야 한다")
+    ap.add_argument("--live", help="path에서 쓴다. 지금 올라가 있는 묶음(app/dist)을 연 주소")
+    ap.add_argument("--rel-real", action="store_true", help="rel에서 처음 두 장면(두 경기, 주소 열 개)을 실제 API로 받는다. 사용자가 시켰을 때만 준다")
     a = ap.parse_args()
-    names = a.sections or [k for k in SECTIONS if k != "preview"]
+    names = a.sections or [k for k in SECTIONS if k not in ("preview", "path")]
     bad = [n for n in names if n not in SECTIONS]
     if bad: sys.exit(f"모르는 이름: {bad}. 고를 수 있는 것: {list(SECTIONS)}")
     env = Env()
-    env.NEW, env.PREVIEW, env.OUT, env.cache, env.real = a.new, a.preview, None, {}, []
+    env.NEW, env.PREVIEW, env.OUT, env.cache, env.real, env.rel_real, env.LIVE = a.new, a.preview, None, {}, [], a.rel_real, a.live
     def outside(arg, name):   # 실제 문장이 든 것은 저장소 밖에만 둔다
         d = Path(arg).expanduser().resolve()
         if d == ROOT or ROOT in d.parents: sys.exit(f"실제 문장이 들어갑니다. {name}에는 저장소 밖의 폴더를 주세요.")
