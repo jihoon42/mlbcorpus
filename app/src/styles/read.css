@@ -40,7 +40,7 @@
 .line td.r,.line th.r{padding-left:8px;border-left:1px solid var(--line)}
 .line td.r{font-weight:800;color:var(--ink)}
 .line td.x{color:var(--muted)}
-.line td button{display:block;width:28px;line-height:26px;padding:0;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);transition:background var(--t-slow) var(--ease),color var(--t-slow),border-color var(--t-slow)}
+.line td button{display:block;width:28px;line-height:26px;padding:0;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);transition:background var(--t-slow) var(--ease) .3s,color var(--t-slow) .3s,border-color var(--t-fast)}
 .line td button:hover{border-color:var(--ink)}
 .line td button.rd{background:var(--navy);border-color:var(--navy);color:#fff}
 .lnote{font-size:.76rem;color:var(--muted);margin-top:9px}
@@ -75,8 +75,8 @@
 .u:focus-visible,.b:focus-visible{outline-offset:1px;border-radius:3px}
 .u:hover,.b:hover{background-color:rgba(42,120,214,.1)}
 .u.sel{background-color:rgba(235,104,52,.18)}
-.u.study.chg{animation:to-study .45s ease-out}
-.u.known.chg{animation:to-known .45s ease-out}
+.u.study.chg{animation:to-study .3s ease-out}
+.u.known.chg{animation:to-known .3s ease-out}
 @keyframes to-study{from{background-color:rgba(235,104,52,.42)}}
 @keyframes to-known{from{background-color:rgba(18,122,85,.3)}}
 .oth{font-size:1rem;color:var(--text);margin-top:5px}
@@ -107,7 +107,7 @@ button.ge:hover b{text-decoration:underline;text-underline-offset:3px}
 .hend{padding:14px 0 2px 42px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .done{font-size:.86rem;color:var(--green);font-weight:700}
 .kept{font-size:.86rem;color:var(--orange-deep)}
-.rev{flex-basis:100%;background:var(--card);border-radius:12px;padding:14px 18px 6px;animation:fade var(--t-slow)}
+.rev{flex-basis:100%;background:var(--card);border-radius:12px;padding:14px 18px 6px;animation:fade .3s}
 .rev h4{margin:0 0 8px;font-size:.88rem;color:var(--ink)}
 .rv{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0;border-top:1px solid var(--line)}
 .rv .rw{font-family:var(--serif);font-weight:800;font-size:1.08rem;color:var(--ink);min-width:8em}

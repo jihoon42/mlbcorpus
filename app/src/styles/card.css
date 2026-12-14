@@ -8,8 +8,9 @@ aside.card{position:sticky;top:14px;margin-top:20px;max-height:calc(100vh - 28px
 .tagline{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:10px 0 12px;font-size:.8rem;color:var(--muted)}
 .pill{box-shadow:inset 0 0 0 1px var(--line);padding:1px 9px;border-radius:999px}
 .pill.l{box-shadow:inset 0 0 0 1px var(--blue-deep);color:var(--blue-deep)}
-.pill.study{box-shadow:none;background:var(--orange);color:#fff;font-weight:700;animation:pill .36s var(--ease)}
-.pill.known{box-shadow:none;background:var(--green);color:#fff;font-weight:700;animation:pill .36s var(--ease)}
+.pill.study{box-shadow:none;background:var(--orange);color:#fff;font-weight:700}
+.pill.known{box-shadow:none;background:var(--green);color:#fff;font-weight:700}
+.pill.chg{animation:pill .36s var(--ease)}
 @keyframes pill{from{transform:scale(1.18)}}
 .card .ko{font-size:1.14rem;font-weight:700;color:var(--ink);margin-bottom:6px}
 .card .ko .empty{font-weight:400;margin:0}

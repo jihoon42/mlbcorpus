@@ -19,8 +19,8 @@ export default function GameHead() {
     const rd = state.read.has(key);
     return <td key={key}><button type="button" className={rd ? "rd" : undefined} data-jump={key} onClick={() => jump(key)} title={`${key.slice(0, -1)}회${key.endsWith("T") ? "초" : "말"}${rd ? ", 읽음" : ""}`}>{v ?? 0}</button></td>;
   };
-  /* 막대는 표현의 표시와 카드가 먼저 움직인 뒤에 따라 움직인다 */
-  const grow = tr({ duration: 0.4, delay: 0.25, ease });
+  /* 막대는 표현의 표시와 카드가 먼저 움직인 뒤에 따라 움직인다 (둘째 박자, Card.jsx의 설명) */
+  const grow = tr({ duration: 0.36, delay: 0.3, ease });
   return (
     <div className="ghead" id="ghead">
       <div className="gsc">

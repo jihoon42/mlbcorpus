@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { motion } from "motion/react";
 import { narrow } from "../lib/consts.js";
 import { state } from "../lib/state.js";
@@ -9,15 +10,24 @@ import { tr } from "../lib/motion.js";
 
 const ease = [0.2, 0.7, 0.2, 1];
 const ST = { known: "아는 말", study: "공부할 말", new: "아직 안 본 말" };
-/* 카드 안의 차례: 카드가 들어오고(0.28초), 장면 막대가 0에서 자라고, 그다음에 말의 자리의 말이 세로부터 하나씩 나타난다.
-   한 번에 움직이는 것이 셋을 넘지 않게 간격을 두었다 */
-const BAR = { duration: 0.4, delay: 0.12, ease };
-const chipAt = order => ({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: tr({ duration: 0.2, delay: 0.42 + order * 0.07 }) });
+/* 한 번에 움직이는 것이 셋을 넘지 않게 박자를 나눴다.
+   첫 박자(0.3초까지)는 누른 말의 밑줄, 문장 아래의 뜻풀이 줄, 들어오는 카드다.
+   둘째 박자(0.3초부터)는 카드의 장면 막대, 경기 머리의 막대, 숫자다(GameHead.jsx, base.css의 pop).
+   셋째 박자(0.7초부터)는 말의 자리의 말이고 세로부터 하나씩, 한 번에 셋까지 나타난다 */
+const BAR = { duration: 0.36, delay: 0.3, ease };
+const chipAt = order => ({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: tr({ duration: 0.2, delay: 0.7 + order * 0.07 }) });
 
 /* 키보드로 누른 단추인지. Enter나 스페이스로 누르면 click의 detail이 0이다 */
 const byKey = e => e.detail === 0;
 /* 다른 말의 카드로 넘어간다. 키보드로 넘어갔으면 초점도 새 카드로 따라간다 */
 const jump = id => e => { const kb = byKey(e); select(id, true); if (kb) focusCard(); };
+
+/* 상태 딱지. 카드가 열려 있는 동안 상태가 바뀌면 잠깐 커졌다 돌아온다. 카드가 열릴 때는 움직이지 않는다 */
+function Status({ st }) {
+  const first = useRef(st), moved = useRef(false);
+  if (st !== first.current) moved.current = true;
+  return <span key={st} className={"pill " + st + (moved.current ? " chg" : "")}>{ST[st]}</span>;
+}
 
 /* 다른 말로 넘어가는 단추. 누르면 그 말의 카드로 넘어간다 */
 function Chip({ c, kind, order }) {
@@ -70,7 +80,7 @@ function Entry({ d }) {
       <h2 lang={d.l}>{d.name}</h2>
       <div className="tagline">
         <span className="pill l">{d.lang}</span><span className="pill">{d.cls}</span>{d.group && <span>{d.group}</span>}
-        <span className={"pill " + d.st} key={d.st}>{ST[d.st]}</span>
+        <Status st={d.st} />
       </div>
       <p className="ko">{d.ko || <span className="empty">{d.hint}</span>}</p>
       {d.base && <p className="base">{d.base}</p>}

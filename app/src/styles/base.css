@@ -40,8 +40,8 @@ a{color:inherit}
 .mini b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:currentColor}
 .mini b.s::before{background:var(--orange)}
 .num{display:inline-block}
-.num.pop{animation:pop .36s var(--ease)}
-@keyframes pop{from{transform:scale(1.5)}to{transform:scale(1)}}
+.num.pop{animation:pop .36s var(--ease) .3s}   /* 값은 바로 바뀌고, 튀는 것은 막대와 같은 박자에 */
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
 
 /* 아직 옮기지 않은 화면의 안내 카드 */
 .soon{background:var(--card);border-radius:var(--radius);padding:30px 34px 28px;margin-top:28px;max-width:680px}
