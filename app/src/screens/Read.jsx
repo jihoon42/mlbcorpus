@@ -12,6 +12,7 @@ import Sent from "../components/Sent.jsx";
 import GameHead from "../components/GameHead.jsx";
 import CardPanel from "../components/Card.jsx";
 import Tabs from "../components/Tabs.jsx";
+import { useWordKeys } from "../components/keys.js";
 
 /* 날짜와 경기 고르기, 언어 고르기. 예전 화면의 방식을 그대로 옮겼다 */
 function Pick() {
@@ -116,6 +117,7 @@ const Reading = memo(function Reading({ g, lang: l, both }) {
     <div className="col">
       <p className="lead">1회초부터 끝까지 모든 타석의 기록 문장입니다. 뜻은 가려 두었습니다. 모르는 말만 누르면 문장 아래에 뜻이 나오고 공부할 말로 적힙니다. 한 회를 다 읽었다고 누르면 누르지 않은 말은 아는 말로 셉니다.{l === "es" ? " 관사나 전치사 같은 기초 낱말도 누르면 풀이가 나옵니다." : ""}</p>
       <p className="legend"><span><b className="new">점선</b>아직 안 본 말</span><span><b className="study">굵은 밑줄</b>공부할 말</span><span><b>밑줄 없음</b>아는 말</span><span><i className="dot" />점수가 난 타석</span></p>
+      <p className="keys">키보드로도 고를 수 있습니다. 좌우 화살표는 앞뒤의 말, 위아래 화살표는 앞뒤의 문장, Enter는 뜻 보기, Tab은 카드 안으로, Esc는 카드 닫기입니다.</p>
       {g.halves.map(h => (
         <section className="half" id={"h-" + h.key} data-h={h.key} key={h.key}>
           <h3><span className="hn">{h.inning}회{h.top ? "초" : "말"}</span><span className="ht">{(h.top ? g.away : g.home).name} 공격</span><span className="hr">{h.plays.reduce((s, p) => s + p.runs, 0) || "무"}득점</span></h3>
@@ -132,6 +134,7 @@ const Reading = memo(function Reading({ g, lang: l, both }) {
 export default function Read() {
   useVersion();
   useEffect(() => { ensureDate(); }, []);
+  useWordKeys();
   const g = state.g, m = state.msg;
   let body = null;
   if (state.pk && !g) body = <Skeleton note="이 경기의 기록과 캡션을 받아 오는 중…" />;
