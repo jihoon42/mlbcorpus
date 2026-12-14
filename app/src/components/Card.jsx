@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { narrow } from "../lib/consts.js";
 import { state } from "../lib/state.js";
 import { cardData, idleData } from "../lib/card.js";
 import { useVersion } from "../lib/hooks.js";
@@ -53,10 +54,11 @@ function Place({ d }) {
   );
 }
 
-/* 사전 카드. 내용은 예전 카드와 같고(lib/card.js), 옆에서 미끄러져 들어온다 */
+/* 사전 카드. 내용은 예전 카드와 같고(lib/card.js), 옆에서 미끄러져 들어온다. 좁은 화면에서는 아래에서 올라온다 */
 function Entry({ d }) {
+  const from = narrow() ? { y: 48, opacity: 0 } : { x: 40, opacity: 0 };
   return (
-    <motion.div className="card-in" initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.28, ease }}>
+    <motion.div className="card-in" initial={from} animate={{ x: 0, y: 0, opacity: 1 }} transition={{ duration: 0.28, ease }}>
       <button type="button" className="close" onClick={closeCard}>닫기</button>
       <h2 lang={d.l}>{d.name}</h2>
       <div className="tagline">
@@ -78,9 +80,10 @@ function Entry({ d }) {
           ))}
         </>
       )}
-      {d.nu.length > 0 && <><h3>실제 타구로 본 뉘앙스</h3>{d.nu.map(t => <p className="nu" key={t}>{t}</p>)}</>}
       <Place d={d} />
       {d.xs.length > 0 && <><h3>{d.o === "es" ? "스페인어로는" : "영어로는"}</h3><div className="chips">{d.xs.map(c => <Chip key={c.id} c={c} />)}</div></>}
+      {/* 타구 숫자는 예전 카드에서 말의 자리 위에 있었다. 낮은 화면에서도 막대와 말의 자리가 한눈에 들어오게 아래로 내렸다 */}
+      {d.nu.length > 0 && <><h3>실제 타구로 본 뉘앙스</h3>{d.nu.map(t => <p className="nu" key={t}>{t}</p>)}</>}
       <div className="row2 marks">
         <button type="button" className={"btn sm" + (d.st === "known" ? "" : " ghost")} data-mark="known" onClick={() => mark(d.id, "known")}>아는 말로</button>
         <button type="button" className={"btn sm" + (d.st === "study" ? "" : " ghost")} data-mark="study" onClick={() => mark(d.id, "study")}>공부할 말로</button>

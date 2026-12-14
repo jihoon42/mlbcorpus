@@ -30,6 +30,7 @@ a{color:inherit}
 .tab.todo:not([aria-selected=true]){color:#8b8a84}
 /* 읽기 화면처럼 탭 줄이 좁을 때는 "옮기는 중" 딱지를 접고 글자색만 옅게 둔다 */
 @container tabs (max-width:900px){.tab small{display:none}}
+@container tabs (max-width:680px){.tabs .mini{display:none}}
 .tab[aria-selected=true]{border-bottom-color:var(--blue-deep);color:var(--ink);font-weight:800}
 .tab[aria-selected=true] i{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
 .tabs .sep{flex:none;width:1px;background:var(--line);margin:11px 6px}
@@ -54,5 +55,9 @@ a{color:inherit}
   .tabs{overflow-x:auto}
   .tab{padding:11px 10px 8px}
   .tab small,.mini{display:none}
-  .tab.todo{opacity:.6}
+}
+@media (max-width:480px){
+  /* 전화기 너비에서는 탭 다섯 개가 한 줄에 다 보이게 조금 좁힌다 */
+  .tab{padding:11px 7px 8px;gap:5px;font-size:.92rem}
+  .tabs .sep{margin:11px 2px}
 }

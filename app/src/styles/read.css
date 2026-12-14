@@ -115,6 +115,7 @@ button.ge:hover b{text-decoration:underline;text-underline-offset:3px}
 @media (max-width:900px){
   .layout{grid-template-columns:minmax(0,1fr)}
   .ghead{grid-template-columns:1fr;padding:18px}
+  .gsc{overflow-x:auto}   /* 연장전으로 점수판이 길어지면 옆으로 민다 */
   .langs{margin-left:0}
   .pa{grid-template-columns:26px minmax(0,1fr)}
   .pa .ans,.pa .ansv{grid-column:2;justify-self:start;margin-top:8px}
