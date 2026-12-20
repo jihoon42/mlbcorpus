@@ -1,56 +1,257 @@
-/* 사전 카드. 고른 말이 없을 때는 공부할 말 목록. 발표 슬라이드의 사전 카드와 같은 모양이다 */
-aside.card{position:sticky;top:14px;margin-top:20px;max-height:calc(100vh - 28px);overflow-x:hidden;overflow-y:auto;border-radius:var(--radius)}
-.card-in{background:var(--card);border-radius:var(--radius);padding:22px 24px 18px}
-.card h2{font-size:2.1rem;line-height:1.1;overflow-wrap:anywhere}
-.card h3{font-family:var(--sans);font-size:.78rem;font-weight:800;letter-spacing:.1em;color:var(--orange-deep);margin:16px 0 7px}
-.card h3.nb{font-size:.95rem;letter-spacing:0;color:var(--ink);margin:0 0 12px}
-.card .empty{display:block;margin-top:10px;font-size:.86rem}
-.tagline{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:10px 0 12px;font-size:.8rem;color:var(--muted)}
-.pill{box-shadow:inset 0 0 0 1px var(--line);padding:1px 9px;border-radius:999px}
-.pill.l{box-shadow:inset 0 0 0 1px var(--blue-deep);color:var(--blue-deep)}
-.pill.study{box-shadow:none;background:var(--orange);color:#fff;font-weight:700}
-.pill.known{box-shadow:none;background:var(--green);color:#fff;font-weight:700}
-.pill.chg{animation:pill .36s var(--ease)}
-@keyframes pill{from{transform:scale(1.18)}}
-.card .ko{font-size:1.14rem;font-weight:700;color:var(--ink);margin-bottom:6px}
-.card .ko .empty{font-weight:400;margin:0}
-.base,.freq{font-size:.86rem;color:var(--muted);margin-bottom:5px}
-.barx{display:grid;grid-template-columns:auto 1fr 42px;gap:10px;align-items:center;font-size:.9rem;margin:6px 0}
-.barx>span:first-child{min-width:3.4em}
-.barx .track{display:block;height:15px;border-radius:5px;background:rgba(20,24,29,.07);overflow:hidden}
-.barx i{display:block;height:100%;background:var(--orange);border-radius:5px}
-.barx b{font-weight:800;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
-.nu{font-size:.84rem;line-height:1.5;margin-top:4px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:0;box-shadow:inset 0 0 0 1.5px var(--line);background:#fff;padding:3px 11px;border-radius:999px;font-size:.92rem;white-space:nowrap;color:var(--ink);transition:background var(--t-fast),color var(--t-fast)}
-.chip small{color:var(--muted);font-size:.7rem;margin-left:5px}
-.chip.v{box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue-deep)}
-.chip.h{box-shadow:inset 0 0 0 1.5px var(--green);color:var(--green)}
-.chip:hover{background:var(--ink);color:#fff}
-.chip.v:hover{background:var(--blue-deep)} .chip.h:hover{background:var(--green)}
-.chip:hover small{color:#fff}
-.close{float:right;border:0;box-shadow:inset 0 0 0 1px var(--line);background:none;border-radius:999px;padding:2px 11px;font-size:.8rem;color:var(--muted);margin:0 0 6px 10px}
-.close:hover{box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
-.marks{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.marks .btn{background:var(--ink)}
-.marks .btn.ghost{background:none}
-.marks .btn.ghost:hover{background:#fff}
+/* 언어학 사전 카드 (우측 패널 / 모바일 바텀 시트 / 레슨 팝업 공용) */
+.word-card {
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.word-card.is-modal {
+  border: 0;
+  padding: 20px;
+}
+.wc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.wc-word {
+  font-size: 1.75rem;
+  line-height: 1.15;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+.wc-close {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  border: 2px solid var(--border);
+  background: #fff;
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 0.9rem;
+  display: grid;
+  place-items: center;
+}
+.wc-close:hover { background: var(--surface); color: var(--ink-strong); border-color: var(--border-strong); }
 
-/* 말의 자리: 세로는 바꿔 쓸 말(계열 관계), 가로는 같이 쓰는 말(통합 관계) */
-.cross{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px 10px;align-items:center;justify-items:center;padding:2px 0}
-.cross .cw{grid-column:2;grid-row:2;font-family:var(--serif);font-weight:800;font-size:1.45rem;color:var(--ink);white-space:nowrap;padding:0 4px}
-.cross.flat .cw,.cross.flat .lf,.cross.flat .rt{grid-row:1}
-.cross .up{grid-column:1 / -1;grid-row:1} .cross .dn{grid-column:1 / -1;grid-row:3}
-.cross .lf{grid-column:1;grid-row:2;justify-self:end} .cross .rt{grid-column:3;grid-row:2;justify-self:start}
-.cross .col{display:flex;flex-direction:column;gap:5px;align-items:center;max-width:100%}
-.cross .rowc{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
-.cross .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.axl{font-size:.76rem;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-top:10px}
-.axl b.v{color:var(--blue-deep)} .axl b.h{color:var(--green)}
+.wc-meaning-box {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.wc-ko {
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--ink-strong);
+  line-height: 1.45;
+}
+.wc-muted { color: var(--muted); font-weight: 700; font-size: 0.92rem; }
+.wc-base {
+  font-size: 0.81rem;
+  color: var(--ink);
+  margin-top: 6px;
+  line-height: 1.45;
+}
+.wc-freq {
+  font-size: 0.77rem;
+  color: var(--muted);
+  margin-top: 6px;
+  font-weight: 700;
+}
 
-@media (max-width:900px){
-  /* 카드는 아래에서 올라오는 판. 뜻풀이 줄의 말을 누르면 열린다 */
-  aside.card{display:none;position:fixed;left:0;right:0;bottom:0;top:auto;max-height:62vh;margin:0;border-radius:var(--radius) var(--radius) 0 0;z-index:9;box-shadow:0 -10px 28px rgba(20,24,29,.16)}
-  aside.card.show{display:block}
-  .card-in{border-radius:var(--radius) var(--radius) 0 0;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+.wc-marks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.wc-sec {
+  padding-top: 12px;
+  border-top: 2px solid var(--surface-2);
+}
+.wc-sec h4 {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+/* 쓰이는 장면 막대 */
+.wc-bars { display: grid; gap: 7px; }
+.wc-bar-row {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) 1fr 38px;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.84rem;
+}
+.wc-bar-lbl { font-weight: 700; color: var(--ink); }
+.wc-bar-track {
+  display: block;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.wc-bar-track i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--orange), #ffb545);
+}
+.wc-bar-row b {
+  text-align: right;
+  font-size: 0.82rem;
+  color: var(--ink-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 말의 자리 십자 배치 */
+.wc-cross {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 7px 5px;
+  align-items: center;
+  justify-items: center;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 10px 6px;
+}
+.wc-up { grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.wc-lf { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; max-width: 100%; }
+.wc-center {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: var(--ink-strong);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+.wc-rt { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; max-width: 100%; }
+.wc-dn { grid-column: 1 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.wc-cross.flat .wc-lf, .wc-cross.flat .wc-center, .wc-cross.flat .wc-rt { grid-row: 1; }
+
+.wc-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.wc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 9px;
+  border: 2px solid var(--border);
+  background: #fff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-strong);
+  transition: transform var(--t-fast), background var(--t-fast), color var(--t-fast);
+}
+.wc-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wc-chip small { font-size: 0.68rem; font-weight: 700; opacity: 0.75; }
+.wc-chip.v { border-color: var(--blue); background: var(--blue-bg); color: var(--blue-text); }
+.wc-chip.h { border-color: var(--green); background: var(--green-bg); color: var(--green-text); }
+.wc-chip.x { border-color: var(--purple); background: var(--purple-bg); color: var(--purple-text); }
+.wc-chip:hover { transform: translateY(-1px); background: var(--ink-strong); border-color: var(--ink-strong); color: #fff; }
+
+.wc-ax-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.wc-ax-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.dot-v, .dot-h { display: inline-block; width: 8px; height: 8px; border-radius: 3px; }
+.dot-v { background: var(--blue); }
+.dot-h { background: var(--green); }
+
+/* Statcast 타구 수치 카드 */
+.wc-stat-list { display: grid; gap: 8px; }
+.wc-stat-card {
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.wc-stat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+}
+.wc-stat-head span { color: var(--muted); font-size: 0.74rem; font-weight: 700; }
+.wc-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.wc-stat-grid > div {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 7px 6px;
+  text-align: center;
+}
+.wc-stat-grid small { display: block; font-size: 0.68rem; font-weight: 700; color: var(--muted); }
+.wc-stat-grid strong { display: block; font-size: 0.86rem; font-weight: 800; color: var(--ink-strong); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.wc-stat-grid em {
+  display: inline-block;
+  font-style: normal;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  margin-top: 3px;
+}
+.wc-stat-grid em.pos { background: var(--green-soft); color: var(--green-text); }
+.wc-stat-grid em.neg { background: var(--blue-soft); color: var(--blue-text); }
+
+/* 모바일 바텀 시트 / 모달 래퍼 */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+  z-index: 140;
+  display: grid;
+  place-items: end center;
+  padding: 16px 0 0;
+}
+.sheet-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 24px 24px 0 0;
+  box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.22);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (min-width: 901px) {
+  .sheet-backdrop.center-modal {
+    place-items: center;
+    padding: 24px;
+  }
+  .sheet-backdrop.center-modal .sheet-panel {
+    border-radius: 24px;
+    max-height: 86vh;
+  }
 }

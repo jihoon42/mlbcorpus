@@ -1,0 +1,170 @@
+/* 언어학 노트 (Guide) + 4장 반전 플립 카드 */
+.guide-page {
+  max-width: 780px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.guide-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px 24px;
+  border-radius: var(--r-xl);
+  border: 2px solid var(--green-soft);
+  background: var(--green-bg);
+}
+.guide-hero h1 { font-size: 1.45rem; margin-top: 8px; }
+.guide-hero p { font-size: 0.92rem; color: var(--ink); margin-top: 8px; line-height: 1.62; }
+
+.gs-head h2 { font-size: 1.26rem; margin-top: 8px; }
+.gs-head p { font-size: 0.88rem; color: var(--muted); margin-top: 4px; }
+
+/* 4장 뒤집히는 카드 */
+.guide-four {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+}
+.guide-four li { display: flex; }
+.flip {
+  flex: 1;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  border-radius: var(--r-xl);
+  perspective: 1400px;
+}
+.flip-in {
+  display: grid;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  background: #f1eee6; /* 원본 일러스트 바탕과 자연스럽게 연결 */
+  border: 2px solid var(--border);
+  box-shadow: 0 4px 0 var(--border);
+  border-radius: var(--r-xl);
+  padding-bottom: 18px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.face.back {
+  transform: rotateY(180deg);
+  border-color: var(--green);
+  box-shadow: 0 4px 0 var(--green-soft);
+}
+.face img { display: block; width: 100%; height: auto; }
+.face > span { padding: 0 18px; }
+.fw {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.55rem;
+  color: var(--orange-text);
+  margin-top: 4px;
+}
+.face.back .fw { color: var(--green-text); }
+.fl {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-top: 10px;
+}
+.fm {
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--ink-strong);
+  margin-top: 3px;
+}
+.fq { font-size: 0.86rem; color: var(--muted); margin-top: 5px; }
+.fn { font-size: 0.86rem; font-weight: 800; color: var(--blue-text); margin-top: 6px; }
+
+/* 쓰임 세 가지 */
+.guide-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+}
+.gt-card {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.gt-img-wrap { background: #f1eee6; }
+.gt-img-wrap img { display: block; width: 100%; height: auto; }
+.gt-body { padding: 14px 16px 18px; }
+.gt-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.gt-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.84rem;
+  display: grid;
+  place-items: center;
+}
+.gt-body h3 { font-size: 1.04rem; }
+.gt-body p { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+
+/* 코퍼스 통계 카드 */
+.gst-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.gst-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.gst-grid > div {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 10px;
+  text-align: center;
+}
+.gst-grid strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  color: var(--ink-strong);
+}
+.gst-grid span {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.gst-note { font-size: 0.83rem; color: var(--muted); line-height: 1.55; }
+.gst-cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+@media (max-width: 680px) {
+  .guide-hero { flex-direction: column-reverse; text-align: center; }
+  .guide-four, .guide-three { grid-template-columns: 1fr; }
+  .gst-grid { grid-template-columns: repeat(2, 1fr); }
+}

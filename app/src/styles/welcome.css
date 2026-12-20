@@ -1,0 +1,256 @@
+/* 첫 방문 듀오링고 스타일 온보딩 화면 */
+.welcome-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 18% 20%, #f1fde8 0%, transparent 42%),
+              radial-gradient(circle at 86% 18%, #f0faff 0%, transparent 38%),
+              #ffffff;
+}
+.welcome-top {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.welcome-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.32rem;
+  color: var(--green);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.welcome-top-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.welcome-top-acts .duo-btn { white-space: nowrap; }
+
+.welcome-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.welcome-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+.welcome-mascot-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 14px 42px 6px;
+}
+.stage-ring {
+  position: absolute;
+  width: 196px;
+  height: 196px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--green-soft) 0%, rgba(215, 255, 184, 0.25) 60%, transparent 72%);
+  z-index: 0;
+}
+.welcome-mascot-stage svg { position: relative; z-index: 1; }
+.float-pill {
+  position: absolute;
+  z-index: 2;
+  background: #fff;
+  border: 2px solid var(--border);
+  box-shadow: 0 4px 0 var(--border);
+  border-radius: var(--r-pill);
+  padding: 6px 13px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-strong);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.float-pill.p1 { top: 4px; left: -10px; }
+.float-pill.p2 { bottom: 6px; right: -16px; }
+
+/* 10초 맛보기 퀴즈 카드 */
+.taste-card {
+  width: 100%;
+  max-width: 460px;
+  background: #fff;
+  border: 2px solid var(--border);
+  box-shadow: 0 6px 0 var(--surface-2);
+  border-radius: var(--r-xl);
+  padding: 18px 20px;
+}
+.taste-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.taste-sub {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.taste-q {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.taste-word {
+  background: var(--orange-soft);
+  color: var(--orange-text);
+  padding: 2px 9px;
+  border-radius: 9px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.12rem;
+}
+.taste-opts {
+  display: grid;
+  gap: 8px;
+}
+.taste-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 15px;
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
+  border-radius: 14px;
+  background: #fff;
+  font-weight: 800;
+  font-size: 0.93rem;
+  color: var(--ink-strong);
+  text-align: left;
+  transition: transform 0.08s, border-color var(--t-fast), background var(--t-fast);
+}
+.taste-opt:hover { background: var(--surface); border-color: var(--blue); }
+.taste-opt:active { transform: translateY(2px); }
+.taste-opt.right {
+  background: var(--green-bg);
+  border-color: var(--green);
+  box-shadow: 0 3px 0 var(--green-soft);
+  color: var(--green-text);
+}
+.taste-opt.wrong {
+  background: var(--red-bg);
+  border-color: var(--red);
+  box-shadow: 0 3px 0 var(--red-soft);
+  color: var(--red-text);
+}
+.taste-opt b {
+  font-size: 0.78rem;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--green);
+  color: #fff;
+}
+.taste-fb {
+  margin-top: 12px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.taste-fb.ok { background: var(--green-bg); color: var(--green-text); }
+.taste-fb.no { background: var(--orange-bg); color: var(--orange-text); }
+
+/* 우측 카피 & CTA */
+.welcome-mob-mascot { display: none; }
+.welcome-copy h1 {
+  font-size: clamp(1.85rem, 3.6vw, 2.65rem);
+  line-height: 1.24;
+  margin-top: 14px;
+}
+.hl-green { color: var(--green); }
+.welcome-lead {
+  font-size: 1.04rem;
+  color: var(--muted);
+  margin-top: 14px;
+  line-height: 1.65;
+  max-width: 44ch;
+}
+.welcome-ctas {
+  display: grid;
+  gap: 12px;
+  margin-top: 26px;
+  max-width: 400px;
+}
+.welcome-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 28px;
+}
+.pillar {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 13px;
+}
+.pillar strong {
+  display: block;
+  font-size: 0.86rem;
+  margin-bottom: 4px;
+}
+.pillar .p-green { color: var(--green-text); }
+.pillar .p-blue { color: var(--blue-text); }
+.pillar .p-orange { color: var(--orange-text); }
+.pillar span {
+  display: block;
+  font-size: 0.77rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.welcome-foot {
+  border-top: 2px solid var(--border);
+  padding: 16px 24px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: var(--surface);
+}
+
+@media (max-width: 900px) {
+  .welcome-top { padding: 12px 14px; }
+  .welcome-brand { font-size: 1.12rem; }
+  .welcome-top-acts .duo-btn { padding: 6px 11px; font-size: 0.8rem; min-height: 34px; }
+  .welcome-main {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 8px 16px 36px;
+  }
+  .welcome-copy { order: -1; text-align: center; }
+  .welcome-mob-mascot { display: flex; justify-content: center; margin-bottom: 6px; }
+  .welcome-copy h1 { font-size: 1.65rem; margin-top: 10px; }
+  .welcome-lead { margin-left: auto; margin-right: auto; }
+  .welcome-ctas { margin-left: auto; margin-right: auto; }
+  .welcome-pillars { grid-template-columns: 1fr; text-align: left; }
+  .float-pill.p1 { left: 0; top: 0; }
+  .float-pill.p2 { right: 0; bottom: 0; }
+}

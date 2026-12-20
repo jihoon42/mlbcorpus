@@ -1,0 +1,174 @@
+/* 단어장 & 코퍼스 표현 사전 (Wordbook) */
+.wb-page {
+  max-width: 740px;
+  margin: 0 auto;
+}
+.wb-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: var(--r-xl);
+  border: 2px solid var(--orange-soft);
+  background: var(--orange-bg);
+  margin-bottom: 18px;
+}
+.wb-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.wb-hero h1 { font-size: 1.32rem; margin-top: 5px; }
+.wb-hero p { font-size: 0.86rem; color: var(--muted); margin-top: 3px; }
+.wb-hero p b { color: var(--ink-strong); }
+
+.wb-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.wb-search-wrap {
+  position: relative;
+}
+.wb-search-ico {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+.wb-search {
+  width: 100%;
+  padding: 12px 16px 12px 42px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  background: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+.wb-search:focus { border-color: var(--blue); outline: none; }
+
+.wb-pills, .wb-domains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.wb-pill, .wb-dom {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+.wb-pill:hover, .wb-dom:hover { background: var(--surface); color: var(--ink-strong); }
+.wb-pill.active {
+  background: var(--blue-bg);
+  border-color: var(--blue);
+  color: var(--blue-text);
+}
+.wb-dom.active {
+  background: var(--green-bg);
+  border-color: var(--green);
+  color: var(--green-text);
+}
+.wb-pill small {
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--ink-strong);
+  font-size: 0.7rem;
+}
+
+.wb-meta {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.wb-meta b { color: var(--ink-strong); }
+
+.wb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.wb-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
+  background: #fff;
+  text-align: left;
+  transition: transform 0.08s, border-color var(--t-fast), background var(--t-fast);
+}
+.wb-item:hover { border-color: var(--blue); background: var(--surface); }
+.wb-item:active { transform: translateY(2px); }
+.wb-item.sel { border-color: var(--blue); background: var(--blue-bg); box-shadow: 0 3px 0 var(--blue-soft); }
+.wb-item.study { border-left: 5px solid var(--orange); }
+.wb-item.known { border-left: 5px solid var(--green); }
+
+.wbi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.wbi-top strong {
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: var(--ink-strong);
+}
+.wbi-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+.wbi-dot.known { background: var(--green); }
+.wbi-dot.study { background: var(--orange); }
+
+.wbi-ko {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.4;
+}
+.wbi-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: auto;
+  padding-top: 4px;
+}
+.wbi-tier {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.wb-empty { text-align: center; padding: 32px; color: var(--muted); }
+.wb-more { display: flex; justify-content: center; margin-top: 18px; }
+
+@media (max-width: 640px) {
+  .wb-grid { grid-template-columns: 1fr; }
+}

@@ -1,24 +1,91 @@
-/* 색과 글꼴. 발표 슬라이드와 한 벌로 보이게 같은 값을 쓴다.
-   제목과 영어 표현은 Nanum Myeongjo 800, 본문은 Nanum Gothic. 글꼴은 @fontsource 패키지로 묶음에 넣는다. */
-:root{
-  color-scheme:light;
-  --ink:#14181d;          /* 먹색 */
-  --text:#33373d;         /* 본문 */
-  --muted:#5f5e59;        /* 옅은 글 */
-  --line:#d9d6cc;         /* 선 */
-  --bg:#fbfaf7;           /* 바탕 */
-  --card:#f1eee6;         /* 카드. 그림의 바탕과 같은 색이라 그림을 그대로 올리면 경계 없이 녹는다 */
-  --blue:#2a78d6;
-  --blue-deep:#1f5fae;
-  --orange:#eb6834;
-  --orange-deep:#b4471c;
-  --green:#127a55;
-  --navy:#12263a;
-  --serif:"Nanum Myeongjo",serif;
-  --sans:"Nanum Gothic",sans-serif;
-  /* 움직임은 짧게 한다 */
-  --t-fast:.2s;
-  --t-slow:.4s;
-  --ease:cubic-bezier(.2,.7,.2,1);
-  --radius:18px;
+/* 프레시 듀오링고 볼파크(Fresh Duolingo Ballpark) 디자인 토큰.
+   깨끗한 화이트 바탕 + 야구장 잔디 그린 메인 + 코발트 블루/오렌지/퍼플 포인트 + 3D 입체 눌림 깊이. */
+:root {
+  color-scheme: light;
+
+  /* 바탕 & 경계 */
+  --bg: #ffffff;
+  --surface: #f7f9fa;
+  --surface-2: #edf2f7;
+  --border: #e5e5e5;
+  --border-strong: #cfcfcf;
+
+  /* 글자 */
+  --ink: #3c3c3c;
+  --ink-strong: #1f2937;
+  --muted: #777777;
+  --muted-light: #afafaf;
+
+  /* 야구장 필드 그린 (기본 진행·정답·핵심 CTA) */
+  --green: #58cc02;
+  --green-hover: #61e002;
+  --green-dark: #46a302;
+  --green-soft: #d7ffb8;
+  --green-bg: #f1fde8;
+  --green-text: #3e8e00;
+
+  /* 다이아몬드 블루 (선택·계열관계·활성) */
+  --blue: #1cb0f6;
+  --blue-hover: #2ec0ff;
+  --blue-dark: #1899d6;
+  --blue-soft: #ddf4ff;
+  --blue-bg: #f0faff;
+  --blue-text: #0f7bb8;
+
+  /* 홈런 오렌지 (연속학습·공부할 말·강조) */
+  --orange: #ff9600;
+  --orange-hover: #ffa626;
+  --orange-dark: #dd7a00;
+  --orange-soft: #ffefd6;
+  --orange-bg: #fff8eb;
+  --orange-text: #c26200;
+
+  /* 틸 (중반전·보조 진도) */
+  --teal: #00cd9c;
+  --teal-dark: #00a880;
+  --teal-soft: #d2fbf0;
+  --teal-text: #008264;
+
+  /* 스티치 레드 (오답·주의·실전) */
+  --red: #ff4b4b;
+  --red-dark: #ea2b2b;
+  --red-soft: #ffdfe0;
+  --red-bg: #fff2f2;
+  --red-text: #cf2020;
+
+  /* 피처 퍼플 (스토리·맞대결·심화) */
+  --purple: #ce82ff;
+  --purple-dark: #a560e8;
+  --purple-soft: #f3e4ff;
+  --purple-bg: #faf4ff;
+  --purple-text: #7b35bf;
+
+  /* 트로피 골드 (XP·마스터·완료) */
+  --gold: #ffc800;
+  --gold-dark: #e5a400;
+  --gold-soft: #fff6cc;
+  --gold-bg: #fffbeb;
+  --gold-text: #a16f00;
+
+  /* 네이비 (스코어보드 포인트) */
+  --navy: #142c44;
+  --navy-dark: #0b1a2a;
+
+  /* 타이포그래피: 명조체를 걷어내고 둥글고 경쾌한 산세리프 체계로 통일 */
+  --font-display: "SF Pro Rounded", "Nanum Gothic", "Apple SD Gothic Neo", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Nanum Gothic", "Apple SD Gothic Neo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* 모서리 & 모션 */
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 0.14s;
+  --t-med: 0.26s;
+
+  /* 레이아웃 크기 */
+  --nav-w: 244px;
+  --rail-w: 336px;
 }
