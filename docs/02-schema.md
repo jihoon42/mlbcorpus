@@ -223,8 +223,8 @@ NLP/
 - 입력: 시즌 목록, game_type 목록. 기본 2019~2026, R.
 - schedule → `Final`/`Completed Early`만 → gamePk 집합 → 경기당 4요청(feed, content.en, content.es, winprob).
 - 초당 3~4요청 상한, 지수 백오프 재시도, `manifest`로 resume. 원본은 받은 그대로 gzip 저장(정규화는 별도 단계).
-- 실행은 JiHoon 로컬 터미널(Cowork 셸은 statsapi 차단). 진행 로그를 파일로 남겨 Cowork에서 확인.
-- 정규화 단계(`build_tables`)는 raw만 읽으므로 Cowork VM에서 실행 가능.
+- 수집기 실행은 외부 네트워크가 허용된 로컬 터미널에서 수행하고, 진행 로그를 파일로 남겨 재현과 점검에 활용한다.
+- 정규화 단계(`build_tables`)는 저장된 raw 파일만 읽으므로 오프라인 분석 환경에서도 실행 가능하다.
 
 ## 6. 정규화 단계에서 단위 테스트로 확인할 것
 

@@ -1,4 +1,4 @@
-"""dissect 결과를 Markdown 보고서로. 팀원(비전공자)이 읽는 문서이므로 라벨은 한국어, 원문은 영어 그대로."""
+"""dissect 결과를 Markdown 보고서로 변환한다. 가독성을 위해 라벨은 한국어, 원문은 영어 그대로 둔다."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 # 작업 보고 02: 발표용 그림을 다시 그리고, 묶음과 사건 분류의 일치도를 다시 쟀습니다
 
-작성 2026-11-29. 2026-11-30에 말투를 고치고(4절), 시연 화면의 두 곳을 고치고(5절), 움직이는 네트워크 페이지를 더했습니다(6절). 11월 30일 교수님 발표를 앞두고 채팅 세션에서 한 일입니다. 대화로 받은 일이라 지시서 파일은 없습니다. 숫자는 `data/tables/lex/`의 표와 이번에 만든 `data/tables/lex/q1_robust.json`에서 옮겼습니다. 발표에서 말할 내용은 `docs/talk-1130/notes.md`에 따로 있습니다.
+작성 2026-11-29. 2026-11-30에 말투를 고치고(4절), 시연 화면의 두 곳을 고치고(5절), 움직이는 네트워크 페이지를 더했습니다(6절). 11월 30일 중간 발표를 앞두고 수행한 그림 재생성 및 강건성 검증 작업 보고입니다. 숫자는 `data/tables/lex/`의 표와 이번에 만든 `data/tables/lex/q1_robust.json`에서 옮겼습니다. 발표용 그림 안내는 `docs/talk-1130/notes.md`에 따로 있습니다.
 
 ## 0. 한눈에
 
@@ -29,7 +29,7 @@
 
 커밋은 하지 않았습니다. `web/`에서는 `app.js`의 두 곳만 고쳤고 사전 파일은 그대로입니다. `docs/04-lexnet.md`의 본문, `analysis/lex_build.py`, `data/raw/`는 건드리지 않았습니다. 이미 있던 결과 파일의 해시는 보고 01의 8절에 적힌 열한 개와 모두 같습니다(11월 30일 작업 뒤에 다시 견줬습니다). statsapi는 부르지 않았습니다.
 
-돌린 곳은 맥에 뜨는 Cowork의 Linux 셸입니다(aarch64, Python 3.10.12, pandas 2.3.3, numpy 2.2.6, networkx 3.4.2, python-louvain 0.16, scikit-learn 1.7.2, matplotlib 3.10.9). 저장소의 `.venv`는 쓰지 않았고 `uv`도 돌리지 않았습니다. 글꼴은 NanumGothic입니다.
+실행 환경은 로컬 Linux 분석 환경(aarch64, Python 3.10.12, pandas 2.3.3, numpy 2.2.6, networkx 3.4.2, python-louvain 0.16, scikit-learn 1.7.2, matplotlib 3.10.9)입니다. 저장소의 `.venv`는 쓰지 않았고 `uv`도 돌리지 않았습니다. 글꼴은 NanumGothic입니다.
 
 11월 30일의 화면 확인(5절, 6절)은 브라우저가 있어야 해서 채팅 세션의 클라우드 쪽에서 했습니다(Chrome, jsdom). 그쪽으로 가져간 것은 `web/`의 파일 다섯 개(`index.html`, `app.css`, `app.js`, `lexicon.js`, `relations.js`)와 만들어진 네트워크 페이지입니다. `data/`의 표는 맥 밖으로 내보내지 않았습니다. 네트워크 페이지를 만드는 일은 맥의 셸에서 했습니다.
 

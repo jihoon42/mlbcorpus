@@ -66,7 +66,7 @@ npm run dev
 
 묶은 결과(`npm run build` 뒤 `npm run preview`)도 따로 열어 세 타석을 예전 화면과 견줬고 열두 항목이 같았습니다.
 
-화면 그림은 `/private/tmp/claude-501/s/347826158256/scratchpad/shots/`에 있습니다. 세 타석은 `read-2b-card.png`, `read-3b-card.png`, `read-4b-card.png`이고 좁은 화면은 `narrow-`로, 키보드는 `keys-`로 시작합니다. 그림에 실제 문장이 보여서 저장소 안에는 두지 않았습니다. 임시 폴더라 컴퓨터를 다시 켜면 없어질 수 있습니다.
+화면 그림은 저장소 밖 로컬 임시 폴더에 보관했습니다. 세 타석은 `read-2b-card.png`, `read-3b-card.png`, `read-4b-card.png`이고 좁은 화면은 `narrow-`로, 키보드는 `keys-`로 시작합니다. 그림에 실제 문장이 보여서 저장소 안에는 두지 않았습니다. 임시 폴더라 컴퓨터를 다시 켜면 없어질 수 있습니다.
 
 Chrome에서만 봤습니다. Safari와 Firefox에서는 열어 보지 않았습니다.
 

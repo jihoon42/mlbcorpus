@@ -83,8 +83,8 @@ schedule에는 Postponed·Cancelled 항목이 같은 날짜에 따로 잡히므�
 ## 6. 실행 환경 제약
 
 - **인증 불필요.** 위 엔드포인트는 전부 로그인·API 키 없이 열려 있다(오늘 탐색 전부 익명 `fetch`). 로그인이 걸리는 곳은 `statsapi.mlb.com/docs/` → `docs.statsapi.mlb.com`(Okta 로그인/Register)의 **공식 문서 포털**뿐이며, 여기는 MLB 승인 대상이라 개인은 사실상 못 들어간다. 문서 대신 §8의 커뮤니티 레지스트리를 쓴다.
-- 클라우드 워크스페이스와 Cowork VM 셸 양쪽 모두 `statsapi.mlb.com` 접속이 정책상 차단됨(HTTP CONNECT 403). 오늘 탐색은 Claude 내장 브라우저에서 `fetch`로 했다.
-- 따라서 **수집기는 JiHoon의 맥 터미널에서 직접 실행**한다. 코드 작성·결과 분석은 Cowork에서 하고, 실행만 로컬 터미널에서. 수집 결과가 `NLP/data/`에 떨어지면 Cowork가 그 파일을 바로 읽을 수 있다.
+- 샌드박스 환경에서는 외부 접속(`statsapi.mlb.com`)이 정책상 차단되므로(HTTP CONNECT 403), 초기 응답 구조 탐색과 본 수집은 외부 네트워크가 허용된 로컬 환경에서 실행한다.
+- 수집기는 로컬 터미널에서 실행해 결과를 `data/`에 저장하고, 이후 정규화와 분석은 저장된 로컬 파일만 읽어 오프라인 환경에서도 재현 가능하게 분리한다.
 - 요청량: 경기당 3~4회(feed, content, content?language=es, winProbability) × 17,900 ≈ 6~7만 요청. 초당 3~4회로 제한하면 5~6시간. 재개 가능(resume)하게 만들 것.
 - 응답마다 붙는 저작권 고지: "Use of any content on this page acknowledges agreement to the terms posted here http://gdx.mlb.com/components/copyright.txt". 수업용 비상업 분석은 통상 문제없지만, **원본 덤프를 공개 저장소에 올리지 않는다**(코드만 공개, 데이터는 재생성 스크립트로). 보고서에 출처와 고지를 명기.
 

@@ -1,5 +1,4 @@
-/* 첫 화면의 글과 그림. 글은 발표 자료에서 옮겼고(gemini-deck/copy.md의 03 dict, 08 three, 25 again, docs/talk-1214/notes.md 1절),
-   숫자와 낱말의 꼴은 사전에서 읽는다. 여기서 숫자를 적지 않는다 */
+/* 첫 화면의 글과 그림. 숫자와 낱말의 꼴은 사전에서 읽는다. 여기서 숫자를 적지 않는다 */
 import LEX from "./lexicon.js";
 import dictLayout from "../assets/img/dict-layout.png";
 import dictFans from "../assets/img/dict-fans.png";

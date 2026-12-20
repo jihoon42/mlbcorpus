@@ -516,14 +516,19 @@ def make_r1_fig9():
 
 # ------------------------------------------------------------------ R1 FIG 10: Play-by-Word v2 UI Showcase (Zero MLB raw sentences!)
 def make_r1_fig10():
-    shots = Path("/Users/jihoonkim/.gemini/antigravity-cli/brain/cf52e976-1e76-43fd-b265-0b7f2755f5e2/scratch/shots")
-    shots2 = Path("/Users/jihoonkim/.gemini/antigravity-cli/brain/cf52e976-1e76-43fd-b265-0b7f2755f5e2/scratch/shots2")
+    shots_env = os.environ.get("PBW_SHOTS_DIR", "")
+    shots = Path(shots_env) if shots_env else (ROOT / "reports" / "figs" / "_ui_shots")
+    shots2_env = os.environ.get("PBW_SHOTS2_DIR", "")
+    shots2 = Path(shots2_env) if shots2_env else shots
     panels = [
         (shots / "01b_welcome_answered.png", "① 온보딩 · 10초 실전 맛보기 퀴즈"),
         (shots / "03_learn_topic_path.png", "② 듀오링고형 S자 주제별 학습 경로"),
         (shots2 / "05_lesson_pairs.png", "③ 풀스크린 짝 맞추기·즉각 피드백 드릴"),
         (shots / "08_wordbook.png", "④ 1,052표현 코퍼스 사전 & 약점 복습 허브"),
     ]
+    if not any(p.exists() for p, _ in panels):
+        # UI 캡처 원본이 없는 환경에서는 이미 생성된 r1_fig10_playbyword_ui.png를 유지한다.
+        return
     fig, axes = plt.subplots(2, 2, figsize=(11.4, 7.2))
     for ax, (p, title) in zip(axes.flat, panels):
         if p.exists():
